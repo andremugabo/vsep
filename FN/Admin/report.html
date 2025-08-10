@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Village Service Reports</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <style>
+    @media print {
+      .no-print { display: none; }
+      .sidebar { display: none; }
+      body { background: white; padding: 20px; }
+      .report-section { page-break-after: always; }
+      .report-section:last-child { page-break-after: auto; }
+    }
+    .report-table { width: 100%; border-collapse: collapse; }
+    .report-table th, .report-table td { border: 1px solid #ddd; padding: 8px; }
+    .report-table th { background-color: #f2f2f2; }
+    .status-present { background-color: #d1fae5; }
+    .status-excused { background-color: #fef3c7; }
+    .status-absent { background-color: #fee2e2; }
+    .status-pending { background-color: #e0f2fe; }
+    .status-resolved { background-color: #dcfce7; }
+    .status-urgent { background-color: #fee2e2; }
+  </style>
+</head>
+<body class="flex bg-gray-100">
+  <!-- Sidebar -->
+  <div class="sidebar bg-white w-64 p-4 shadow-md h-screen sticky top-0 no-print">
+    <h2 class="text-xl font-bold text-blue-600 mb-6">VSEP Reports</h2>
+    <ul class="space-y-4 text-gray-700 text-sm">
+      <li><a href="../Admin/dashboard.html" class="flex items-center gap-3 hover:text-govblue font-medium">🏠 Dashboard</a></li>
+      <li><a href="../Admin/manage-users.html" class="flex items-center gap-3 hover:text-govblue font-medium">👥 Manage Users</a></li>
+      <li><a href="../Admin/manage-umuganda.html" class="flex items-center gap-3 hover:text-govblue font-medium">🌿 Manage Umuganda</a></li>
+      <li><a href="../Admin/health-reports.html" class="flex items-center gap-3 hover:text-govblue font-medium">🏥 Health Reports</a></li>
+      <li><a href="../Admin/alerts.html" class="flex items-center gap-3 hover:text-govblue font-medium">🚨 Alerts</a></li>
+      <li><a href="../Admin/report.html" class="flex items-center gap-3 text-govblue font-medium">📊 Reports Analysis</a></li>
+      <li><a href="../Admin/Data Analysis.html" class="flex items-center gap-3 text-govblue font-medium">📊 Data Analysis</a></li>
+      <li>
+        <a href="#" id="logoutLink" class="flex items-center gap-3 text-red-600 hover:text-red-800 font-medium">
+          🚪 Logout
+        </a>
+      </li>
+    </ul>
+  </div>
+
+  <!-- Main Content -->
+  <div class="flex-1 p-6">
+    <div class="no-print mb-6">
+      <h1 class="text-2xl font-bold mb-4">Village Service Reports</h1>
+      <div class="flex gap-4 mb-6">
+        <button onclick="printAllReports()" class="bg-blue-600 text-white px-4 py-2 rounded">
+          Print All Reports
+        </button>
+        <button onclick="window.print()" class="bg-gray-600 text-white px-4 py-2 rounded">
+          Print Current View
+        </button>
+        <!-- <button onclick="exportToPDF()" class="bg-green-600 text-white px-4 py-2 rounded">
+          Export to PDF
+        </button> -->
+      </div>
+    </div>
+
+    <!-- Umuganda Events Report -->
+    <div id="umugandaReport" class="bg-white p-4 rounded shadow mb-6 report-section">
+      <h2 class="text-xl font-bold mb-4">Umuganda Events Report</h2>
+      <div class="no-print flex gap-4 mb-4">
+        <select id="eventSelect" class="border p-2 rounded w-64" onchange="loadSelectedEvent()">
+          <option value="">Select an Event</option>
+        </select>
+        <button onclick="fetchUmugandaEvents()" class="bg-green-600 text-white px-4 py-2 rounded">
+          Refresh Events
+        </button>
+      </div>
+      <div id="selectedEventInfo" class="mb-4 hidden">
+        <h3 class="font-semibold">Selected Event: <span id="eventTitle"></span></h3>
+        <p>Date: <span id="eventDate"></span></p>
+        <p>Location: <span id="eventLocation"></span></p>
+      </div>
+      <table class="report-table">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Location</th>
+            <th>Description</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="umugandaData"></tbody>
+      </table>
+    </div>
+
+    <!-- Attendance Report -->
+    <div id="attendanceReport" class="bg-white p-4 rounded shadow mb-6 report-section">
+      <h2 class="text-xl font-bold mb-4">Attendance Report</h2>
+      <div id="attendanceSummary" class="grid grid-cols-3 gap-4 mb-4">
+        <div class="bg-green-100 p-3 rounded text-center">
+          <h3 class="font-medium">Present</h3>
+          <p id="presentCount" class="text-2xl font-bold">0</p>
+        </div>
+        <div class="bg-yellow-100 p-3 rounded text-center">
+          <h3 class="font-medium">Excused</h3>
+          <p id="excusedCount" class="text-2xl font-bold">0</p>
+        </div>
+        <div class="bg-red-100 p-3 rounded text-center">
+          <h3 class="font-medium">Absent</h3>
+          <p id="absentCount" class="text-2xl font-bold">0</p>
+        </div>
+      </div>
+      <table class="report-table">
+        <thead>
+          <tr>
+            <th>User</th>
+            <th>Phone Number</th>
+            <th>Status</th>
+            <th>Last Updated</th>
+          </tr>
+        </thead>
+        <tbody id="attendanceData"></tbody>
+      </table>
+    </div>
+
+    <!-- Health Requests Report -->
+    <div id="healthReport" class="bg-white p-4 rounded shadow mb-6 report-section">
+      <h2 class="text-xl font-bold mb-4">Health Requests Report</h2>
+      <div class="no-print flex gap-4 mb-4">
+        <select id="healthStatusFilter" class="border p-2 rounded" onchange="fetchHealthRequests()">
+          <option value="">All Statuses</option>
+          <option value="PENDING">Pending</option>
+          <option value="APPROVED">Approved</option>
+          <option value="IN_PROGRESS">In Progress</option>
+          <option value="COMPLETED">Completed</option>
+          <option value="REJECTED">Rejected</option>
+        </select>
+        <button onclick="fetchHealthRequests()" class="bg-red-600 text-white px-4 py-2 rounded">
+          Refresh Health Requests
+        </button>
+      </div>
+      <table class="report-table">
+        <thead>
+          <tr>
+            <th>Description</th>
+            <th>Status</th>
+            <th>Resolution Notes</th>
+            <th>Created At</th>
+          </tr>
+        </thead>
+        <tbody id="healthData"></tbody>
+      </table>
+    </div>
+
+    <!-- Security Alerts Report -->
+    <div id="securityReport" class="bg-white p-4 rounded shadow mb-6 report-section">
+      <h2 class="text-xl font-bold mb-4">Security Alerts Report</h2>
+      <div class="no-print flex gap-4 mb-4">
+        <select id="securityStatusFilter" class="border p-2 rounded" onchange="fetchSecurityAlerts()">
+          <option value="">All Statuses</option>
+          <option value="PENDING">Pending</option>
+          <option value="RESOLVED">Resolved</option>
+          <option value="URGENT">Urgent</option>
+        </select>
+        <select id="securityTypeFilter" class="border p-2 rounded" onchange="fetchSecurityAlerts()">
+          <option value="">All Types</option>
+          <option value="THEFT_REPORT">Theft</option>
+          <option value="SUSPICIOUS_ACTIVITY">Suspicious Activity</option>
+          <option value="ASSAULT">Assault</option>
+          <!-- Add other types as needed -->
+        </select>
+        <button onclick="fetchSecurityAlerts()" class="bg-yellow-600 text-white px-4 py-2 rounded">
+          Refresh Security Alerts
+        </button>
+      </div>
+      <table class="report-table">
+        <thead>
+          <tr>
+            <th>Description</th>
+            <th>Type</th>
+            <th>Status</th>
+            <th>Response</th>
+            <th>Created At</th>
+          </tr>
+        </thead>
+        <tbody id="securityData"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    // Global variables
+    let allEvents = [];
+    let currentEvent = null;
+    const { jsPDF } = window.jspdf;
+
+    // Helper function to format dates
+    function formatDate(dateString) {
+      if (!dateString) return 'N/A';
+      const date = new Date(dateString);
+      return date.toLocaleDateString();
+    }
+
+    // Fetch and display Umuganda Events
+    async function fetchUmugandaEvents() {
+      try {
+        const response = await fetch('http://localhost:8080/api/umuganda');
+        allEvents = await response.json();
+        const tableBody = document.getElementById('umugandaData');
+        const eventSelect = document.getElementById('eventSelect');
+        
+        // Clear existing options except the first one
+        while (eventSelect.options.length > 1) {
+          eventSelect.remove(1);
+        }
+        
+        tableBody.innerHTML = '';
+        
+        allEvents.forEach(event => {
+          // Add to table
+          const row = document.createElement('tr');
+          row.innerHTML = `
+            <td>${formatDate(event.date)}</td>
+            <td>${event.location || 'N/A'}</td>
+            <td>${event.description || 'N/A'}</td>
+            <td>${event.active ? 'Active' : 'Inactive'}</td>
+          `;
+          tableBody.appendChild(row);
+          
+          // Add to dropdown
+          const option = document.createElement('option');
+          option.value = event.id;
+          option.textContent = `${formatDate(event.date)} - ${event.description || 'Event'}`;
+          eventSelect.appendChild(option);
+        });
+      } catch (error) {
+        console.error('Error fetching Umuganda events:', error);
+        alert('Failed to load Umuganda events');
+      }
+    }
+
+    // Load attendance for selected event
+    async function loadSelectedEvent() {
+      const eventId = document.getElementById('eventSelect').value;
+      if (!eventId) {
+        document.getElementById('selectedEventInfo').classList.add('hidden');
+        document.getElementById('attendanceData').innerHTML = '';
+        resetCounters();
+        return;
+      }
+      
+      currentEvent = allEvents.find(e => e.id === eventId);
+      if (currentEvent) {
+        document.getElementById('selectedEventInfo').classList.remove('hidden');
+        document.getElementById('eventTitle').textContent = currentEvent.description || 'Event';
+        document.getElementById('eventDate').textContent = formatDate(currentEvent.date);
+        document.getElementById('eventLocation').textContent = currentEvent.location || 'N/A';
+        
+        try {
+          const response = await fetch(`http://localhost:8080/api/attendances/event/${eventId}`);
+          const attendance = await response.json();
+          displayAttendance(attendance);
+        } catch (error) {
+          console.error('Error fetching attendance:', error);
+          alert('Failed to load attendance data');
+        }
+      }
+    }
+
+    // Display attendance data
+    function displayAttendance(attendanceRecords) {
+      const tableBody = document.getElementById('attendanceData');
+      tableBody.innerHTML = '';
+      
+      let presentCount = 0;
+      let excusedCount = 0;
+      let absentCount = 0;
+      
+      attendanceRecords.forEach(record => {
+        const row = document.createElement('tr');
+        
+        // Determine status class
+        let statusClass = '';
+        if (record.status === 'PRESENT') {
+          statusClass = 'status-present';
+          presentCount++;
+        } else if (record.status === 'EXCUSED') {
+          statusClass = 'status-excused';
+          excusedCount++;
+        } else {
+          statusClass = 'status-absent';
+          absentCount++;
+        }
+        
+        row.innerHTML = `
+          <td>${record.user?.firstName || 'Unknown'} ${record.user?.lastName || ''}</td>
+          <td>${record.user?.phone || 'N/A'}</td>
+          <td class="${statusClass}">${record.status || 'N/A'}</td>
+          <td>${formatDate(record.createdAt)}</td>
+        `;
+        tableBody.appendChild(row);
+      });
+      
+      // Update counters
+      document.getElementById('presentCount').textContent = presentCount;
+      document.getElementById('excusedCount').textContent = excusedCount;
+      document.getElementById('absentCount').textContent = absentCount;
+    }
+
+    // Fetch and display Health Requests
+    async function fetchHealthRequests() {
+      try {
+        const statusFilter = document.getElementById('healthStatusFilter').value;
+        let url = 'http://localhost:8080/api/health-requests';
+        if (statusFilter) {
+          url += `/status/${statusFilter}`;
+        }
+        
+        const response = await fetch(url);
+        const requests = await response.json();
+        const tableBody = document.getElementById('healthData');
+        tableBody.innerHTML = '';
+        
+        requests.forEach(request => {
+          const row = document.createElement('tr');
+          row.innerHTML = `
+            <td>${request.description || 'N/A'}</td>
+            <td>${request.status || 'N/A'}</td>
+            <td>${request.resolutionNotes || 'None'}</td>
+            <td>${formatDate(request.createdAt)}</td>
+          `;
+          tableBody.appendChild(row);
+        });
+      } catch (error) {
+        console.error('Error fetching health requests:', error);
+        alert('Failed to load health requests');
+      }
+    }
+
+    // Fetch and display Security Alerts
+    async function fetchSecurityAlerts() {
+      try {
+        const statusFilter = document.getElementById('securityStatusFilter').value;
+        const typeFilter = document.getElementById('securityTypeFilter').value;
+        
+        let url = 'http://localhost:8080/api/securityAlerts';
+        if (statusFilter && typeFilter) {
+          url += `?status=${statusFilter}&type=${typeFilter}`;
+        } else if (statusFilter) {
+          url += `/status/${statusFilter}`;
+        } else if (typeFilter) {
+          url += `/issueType/${typeFilter}`;
+        }
+        
+        const response = await fetch(url);
+        const alerts = await response.json();
+        const tableBody = document.getElementById('securityData');
+        tableBody.innerHTML = '';
+        
+        alerts.forEach(alert => {
+          // Determine status class
+          let statusClass = '';
+          if (alert.status === 'PENDING') {
+            statusClass = 'status-pending';
+          } else if (alert.status === 'RESOLVED') {
+            statusClass = 'status-resolved';
+          } else if (alert.status === 'URGENT') {
+            statusClass = 'status-urgent';
+          }
+          
+          const row = document.createElement('tr');
+          row.innerHTML = `
+            <td>${alert.description || 'N/A'}</td>
+            <td>${alert.type || 'N/A'}</td>
+            <td class="${statusClass}">${alert.status || 'N/A'}</td>
+            <td>${alert.response || 'None'}</td>
+            <td>${formatDate(alert.createdAt)}</td>
+          `;
+          tableBody.appendChild(row);
+        });
+      } catch (error) {
+        console.error('Error fetching security alerts:', error);
+        alert('Failed to load security alerts');
+      }
+    }
+
+    // Reset attendance counters
+    function resetCounters() {
+      document.getElementById('presentCount').textContent = '0';
+      document.getElementById('excusedCount').textContent = '0';
+      document.getElementById('absentCount').textContent = '0';
+    }
+
+    // Export to PDF
+    async function exportToPDF() {
+      const doc = new jsPDF('p', 'pt', 'a4');
+      const element = document.body;
+      
+      // Hide buttons before capturing
+      const noPrintElements = document.querySelectorAll('.no-print');
+      noPrintElements.forEach(el => el.style.visibility = 'hidden');
+      
+      const canvas = await html2canvas(element, {
+        scale: 2,
+        useCORS: true,
+        allowTaint: true
+      });
+      
+      const imgData = canvas.toDataURL('image/png');
+      const imgProps = doc.getImageProperties(imgData);
+      const pdfWidth = doc.internal.pageSize.getWidth();
+      const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+      
+      doc.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+      doc.save('village_service_report.pdf');
+      
+      // Restore button visibility
+      noPrintElements.forEach(el => el.style.visibility = 'visible');
+    }
+
+    // Print all reports
+    function printAllReports() {
+      fetchUmugandaEvents();
+      fetchHealthRequests();
+      fetchSecurityAlerts();
+      setTimeout(() => window.print(), 1000);
+    }
+
+    // Initial load
+    document.addEventListener('DOMContentLoaded', () => {
+      fetchUmugandaEvents();
+      fetchHealthRequests();
+      fetchSecurityAlerts();
+    });
+  </script>
+</body>
+</html>

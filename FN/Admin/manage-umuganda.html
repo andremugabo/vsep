@@ -1,0 +1,173 @@
+<script type="module">
+  import { protectPage } from '../SERVICES/authServices/authGuard.js';
+  protectPage(['ADMIN', 'VILLAGER_ADMIN', 'COMMUNITY_LEADER']);
+  document.getElementById('logoutLink').addEventListener('click', e => {
+      e.preventDefault(); 
+      logout();
+    });
+</script>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Manage Umuganda</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            govblue: '#0072CE',
+            govyellow: '#FCD116',
+            govgreen: '#009739'
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-[#E3F4F6] min-h-screen text-gray-800 font-sans flex">
+
+  <!-- Sidebar -->
+  <aside class="bg-white w-64 p-6 shadow-md hidden md:block h-screen sticky top-0">
+    <h2 class="text-2xl font-bold text-govblue mb-6">VSEP</h2>
+    <ul class="space-y-4 text-gray-700 text-sm">
+      <li><a href="../Admin/dashboard.html" class="flex items-center gap-3 hover:text-govblue font-medium">🏠 Dashboard</a></li>
+      <li><a href="../Admin/manage-users.html" class="flex items-center gap-3 hover:text-govblue font-medium">👥 Manage Users</a></li>
+      <li><a href="../Admin/manage-umuganda.html" class="flex items-center gap-3 hover:text-govblue font-medium">🌿 Manage Umuganda</a></li>
+      <li><a href="../Admin/health-reports.html" class="flex items-center gap-3 hover:text-govblue font-medium">🏥 Health Reports</a></li>
+      <li><a href="../Admin/alerts.html" class="flex items-center gap-3 hover:text-govblue font-medium">🚨 Alerts</a></li>
+      <li><a href="../Admin/report.html" class="flex items-center gap-3 text-govblue font-medium">📊 Reports Analysis</a></li>
+      <li><a href="../Admin/Data Analysis.html" class="flex items-center gap-3 text-govblue font-medium">📊 Data Analysis</a></li>
+      <li>
+        <a href="#" id="logoutLink" class="flex items-center gap-3 text-red-600 hover:text-red-800 font-medium">
+          🚪 Logout
+        </a>
+      </li>
+    </ul>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="flex-1 p-6">
+    <div class="flex justify-between items-center mb-6">
+      <h1 class="text-3xl font-bold text-govblue">Manage Umuganda</h1>
+      <div>
+        <button id="openCreateBtn" class="bg-govgreen text-white px-4 py-2 rounded hover:bg-green-700 mr-4">+ New Event</button>
+        <a href="logout.html" class="bg-govyellow text-gray-800 px-4 py-2 rounded hover:bg-yellow-400">Logout</a>
+      </div>
+    </div>
+
+    <!-- Umuganda Events Table -->
+    <section class="bg-white p-6 rounded-xl shadow">
+      <h2 class="text-xl font-semibold mb-4 text-govblue">Umuganda Events</h2>
+      <div class="overflow-x-auto">
+        <table id="umugandaTable" class="min-w-full text-sm text-left border border-gray-200 rounded-lg overflow-hidden">
+          <thead class="bg-govblue text-white text-xs uppercase tracking-wider">
+            <tr>
+              <th class="px-4 py-3">Date</th>
+              <th class="px-4 py-3">Location</th>
+              <th class="px-4 py-3">Participants</th>
+              <th class="px-4 py-3">Status</th>
+              <th class="px-4 py-3">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-100 bg-white text-gray-700">
+            <!-- Rows injected by JS -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Edit/Create Modal -->
+  <div id="eventModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden">
+    <div class="bg-white rounded-lg p-6 w-full max-w-md">
+      <h3 id="modalTitle" class="text-lg font-semibold mb-4 text-govblue">Edit Umuganda Event</h3>
+      <form id="eventForm" class="space-y-4">
+        <input type="hidden" id="eventIndex" />
+        <div>
+          <label for="eventDate" class="block text-sm font-medium text-gray-700">Date</label>
+          <input type="date" id="eventDate" class="mt-1 block w-full border rounded p-2" required />
+        </div>
+        <div>
+          <label for="eventLocation" class="block text-sm font-medium text-gray-700">Location</label>
+          <select id="eventLocation" class="mt-1 block w-full border rounded p-2" required>
+            <option value="" disabled selected>Select location</option>
+            
+          </select>
+        </div>
+        
+        <div>
+          <label for="eventDescription" class="block text-sm font-medium text-gray-700">Description</label>
+          <input type="text" id="eventDescription" class="mt-1 block w-full border rounded p-2" required />
+        </div>
+        
+        <!-- <div>
+          <label for="eventStatus" class="block text-sm font-medium text-gray-700">Status</label>
+          <select id="eventStatus" class="mt-1 block w-full border rounded p-2" required>
+            <option value="Upcoming">Upcoming</option>
+            <option value="Completed">Completed</option>
+            <option value="Cancelled">Cancelled</option>
+          </select>
+        </div> -->
+        <div class="flex justify-end space-x-4 pt-4">
+          <button type="button" id="cancelBtn" class="px-4 py-2 rounded border border-gray-300 hover:bg-gray-100">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded bg-govblue text-white hover:bg-blue-700">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module">
+    import { protectPage } from '../SERVICES/authServices/authGuard.js';
+    import { logout } from '../SERVICES/authServices/authService.js';
+    import {
+      renderTable,
+      initEventForm
+    } from '../SERVICES/umugandaServices/eventsController.js';
+  
+    // Restrict access to specific roles
+    protectPage(['ADMIN', 'VILLAGER_ADMIN', 'COMMUNITY_LEADER']);
+  
+    // Logout link handler
+    document.getElementById('logoutLink').addEventListener('click', (e) => {
+      e.preventDefault();
+      logout();
+    });
+    document.addEventListener('DOMContentLoaded', () => {
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('eventDate').setAttribute('min', today);
+    });
+
+    fetch("http://localhost:8080/api/locations")
+      .then((res) => {
+        if (!res.ok) {
+          throw new Error('Failed to fetch locations');
+        }
+        return res.json();
+      })
+      .then((locations) => {
+        const locationSelect = document.getElementById("eventLocation");
+        locations.forEach((loc) => {
+          // console.log(loc)
+          const option = document.createElement("option");
+          option.value = loc;
+          option.textContent = loc.charAt(0).toUpperCase() + loc.slice(1).toLowerCase();
+          locationSelect.appendChild(option);
+        });
+      })
+      .catch((error) => {
+        console.error("Error loading locations:", error);
+      });
+  
+    // Initialize the table and form
+    renderTable();
+    initEventForm();
+  </script>
+  
+  
+
+</body>
+</html>

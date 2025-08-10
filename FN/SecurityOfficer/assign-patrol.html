@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Assign Patrol Officer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            govblue: '#0072CE'
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-[#E3F4F6] min-h-screen text-gray-800 font-sans">
+
+  <!-- Sidebar -->
+  <nav class="bg-white w-64 p-6 shadow-md border-r hidden md:block fixed top-0 left-0 h-full z-10">
+    <h2 class="text-2xl font-bold text-govblue mb-6">VSEP</h2>
+    <ul class="space-y-4 text-gray-700 text-sm">
+      <li><a href="./security-dashboard.html" class="flex items-center gap-3 hover:text-govblue font-medium">🏠 <span>Dashboard Overview</span></a></li>
+      <!-- <li><a href="./assign-patrol.html" class="flex items-center gap-3 hover:text-govblue font-medium">📋 <span>Patrol Requests</span></a></li> -->
+      <li><a href="./abanyerondo-management.html" class="flex items-center gap-3 hover:text-govblue font-medium">👮 <span>Abanyerondo Management</span></a></li>
+      <li><a href="../Auth/Signin.html" class="flex items-center gap-3 text-red-600 hover:text-red-800 font-medium">🚪 <span>Logout</span></a></li>
+    </ul>
+  </nav>
+
+  <!-- Main Content -->
+  <main class="p-6 max-w-6xl mx-auto md:ml-64">
+    <h1 class="text-3xl font-bold text-govblue mb-6">Assign Patrol Officer to Requests</h1>
+
+    <section class="bg-white p-6 rounded-xl shadow">
+      <h2 class="text-xl font-bold mb-4">Pending Patrol Requests (No Officer Assigned)</h2>
+      <div class="overflow-x-auto">
+        <table class="min-w-full text-sm text-left">
+          <thead class="text-gray-600 uppercase text-xs border-b-2 border-gray-100">
+            <tr>
+              <th class="py-2">ID</th>
+              <th class="py-2">Requester</th>
+              <th class="py-2">Type</th>
+              <th class="py-2">Status</th>
+              <th class="py-2">Date</th>
+              <th class="py-2">Assign Patrol Officer</th>
+              <th class="py-2">Action</th>
+            </tr>
+          </thead>
+          <tbody id="pendingTableBody" class="divide-y divide-gray-100">
+            <!-- Dynamic rows here -->
+          </tbody>
+        </table>
+        <p id="noPendingMsg" class="hidden text-center py-4 text-gray-500">No pending requests.</p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    async function fetchRequests() {
+      return [
+        { id: 1, name: "John Doe", type: "THEFT_REPORT", status: "PENDING", date: "2025-08-01", patrol: null },
+        { id: 2, name: "Jane Smith", type: "NOISE_DISTURBANCE", status: "PENDING", date: "2025-08-02", patrol: null },
+        { id: 3, name: "Mike Johnson", type: "FIRE_RISK", status: "RESOLVED", date: "2025-08-03", patrol: "Officer A" }
+      ];
+    }
+
+    async function fetchPatrols() {
+      return [
+        { name: "Officer A", active: true },
+        { name: "Officer B", active: true },
+        { name: "Officer C", active: false }
+      ];
+    }
+
+    async function assignOfficerToRequest(requestId, officerName) {
+      alert(`Assigned ${officerName} to request ${requestId}`);
+    }
+
+    async function renderTable() {
+      const tbody = document.getElementById("pendingTableBody");
+      const noPendingMsg = document.getElementById("noPendingMsg");
+
+      const requests = await fetchRequests();
+      const patrols = await fetchPatrols();
+
+      const pending = requests.filter(r => r.status === 'PENDING' && !r.patrol);
+      tbody.innerHTML = '';
+
+      if (pending.length === 0) {
+        noPendingMsg.classList.remove("hidden");
+        return;
+      }
+
+      noPendingMsg.classList.add("hidden");
+
+      pending.forEach(request => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td class="py-3 font-medium">${request.id}</td>
+          <td class="py-3">${request.name}</td>
+          <td class="py-3">${request.type}</td>
+          <td class="py-3"><span class="bg-yellow-100 text-yellow-800 text-xs px-2 py-1 rounded-full">${request.status}</span></td>
+          <td class="py-3">${request.date}</td>
+          <td class="py-3">
+            <select class="assignSelect border rounded p-1 w-full">
+              <option value="">Select Patrol Officer</option>
+              ${patrols.filter(p => p.active).map(p => `<option value="${p.name}">${p.name}</option>`).join('')}
+            </select>
+          </td>
+          <td class="py-3">
+            <button class="assignBtn bg-govblue text-white px-3 py-1 rounded text-sm w-full hover:bg-blue-700 transition">Assign</button>
+          </td>
+        `;
+
+        tbody.appendChild(tr);
+
+        tr.querySelector(".assignBtn").addEventListener("click", async () => {
+          const selectedPatrol = tr.querySelector(".assignSelect").value;
+          if (!selectedPatrol) {
+            alert("Please select a patrol officer to assign.");
+            return;
+          }
+
+          await assignOfficerToRequest(request.id, selectedPatrol);
+          renderTable();
+        });
+      });
+    }
+
+    renderTable();
+  </script>
+</body>
+</html>

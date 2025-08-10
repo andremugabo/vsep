@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Security Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            govblue: '#0072CE',
+            dangerred: '#DC2626',
+            warningyellow: '#F59E0B',
+            successgreen: '#22C55E',
+            infoblue: '#3B82F6'
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    main::-webkit-scrollbar { width: 6px; }
+    main::-webkit-scrollbar-thumb { background-color: rgba(0,0,0,0.1); border-radius: 4px; }
+  </style>
+</head>
+<body class="bg-[#E3F4F6] text-gray-800 font-sans">
+  <div class="flex min-h-screen">
+
+    <!-- Sidebar -->
+    <nav class="bg-white w-64 p-6 shadow-md border-r hidden md:block">
+      <h2 class="text-2xl font-bold text-govblue mb-6">VSEP</h2>
+      <ul class="space-y-4 text-sm">
+        <li>
+          <a href="./security-dashboard.html" class="flex items-center gap-3 hover:text-govblue font-medium">🏠 <span>Dashboard Overview</span></a>
+        </li>
+        <!-- <li>
+          <a href="./assign-patrol.html" class="flex items-center gap-3 hover:text-govblue font-medium">📋 <span>Patrol Requests</span></a>
+        </li> -->
+        <li>
+          <a href="./abanyerondo-management.html" class="flex items-center gap-3 hover:text-govblue font-medium">👮 <span>Abanyerondo Management</span></a>
+        </li>
+        <li>
+          <a href="../Auth/Signin.html" class="flex items-center gap-3 text-red-600 hover:text-red-800 font-medium" id="logoutLink">🚪 <span>Logout</span></a>
+        </li>
+      </ul>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="flex-1 p-6 max-w-7xl mx-auto">
+      <!-- Header -->
+      <header class="mb-6">
+        <h1 class="text-3xl font-bold text-govblue">Security Dashboard</h1>
+        <p class="text-sm text-gray-500">Overview of recent alerts and statuses</p>
+      </header>
+
+      <!-- Summary Cards -->
+      <section class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6" id="summaryCards">
+        <!-- Populated dynamically -->
+      </section>
+
+      <!-- Filters -->
+      <section class="flex flex-wrap gap-3 mb-6">
+        <input type="text" id="searchInput" placeholder="🔍 Search description..." class="border p-2 rounded w-full md:w-64">
+        <select id="statusFilter" class="border p-2 rounded">
+          <option value="">All Statuses</option>
+          <option value="PENDING">Pending</option>
+          <option value="RESOLVED">Resolved</option>
+          <option value="URGENT">Urgent</option>
+        </select>
+        <select id="typeFilter" class="border p-2 rounded">
+          <option value="">All Types</option>
+        </select>
+      </section>
+
+      <!-- Alerts Table -->
+      <section class="bg-white p-6 rounded-xl shadow">
+        <h2 class="text-xl font-bold mb-4">Security Alerts</h2>
+        <div class="overflow-x-auto">
+          <table class="min-w-full text-sm text-left">
+            <thead class="text-xs uppercase text-gray-500 border-b-2 border-gray-200">
+              <tr>
+                <th>ID</th>
+                <th>Type</th>
+                <th>Location</th>
+                <th>Date</th>
+                <th>Description</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="alertsTableBody">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    document.getElementById('logoutLink').addEventListener('click', function(e) {
+      e.preventDefault();
+      window.location.href = '../Auth/Signin.html';
+    });
+
+    const statusColors = {
+      PENDING: 'text-warningyellow',
+      RESOLVED: 'text-successgreen',
+      URGENT: 'text-dangerred'
+    };
+
+    let alerts = [];
+
+    async function fetchAlerts() {
+      try {
+        const response = await fetch('http://localhost:8080/api/securityAlerts');
+        if (!response.ok) throw new Error('Failed to load alerts');
+        alerts = await response.json();
+        populateFilters();
+        updateSummary();
+        renderTable();
+      } catch (err) {
+        console.error('Error loading data:', err);
+      }
+    }
+
+    function populateFilters() {
+      const types = [...new Set(alerts.map(a => a.type))];
+      const typeSelect = document.getElementById('typeFilter');
+      types.forEach(t => {
+        const opt = document.createElement('option');
+        opt.value = t;
+        opt.textContent = t.replace(/_/g, ' ');
+        typeSelect.appendChild(opt);
+      });
+    }
+
+    function updateSummary() {
+      const total = alerts.length;
+      const pending = alerts.filter(a => a.status === 'PENDING').length;
+      const resolved = alerts.filter(a => a.status === 'RESOLVED').length;
+      const urgent = alerts.filter(a => a.status === 'URGENT').length;
+
+      document.getElementById('summaryCards').innerHTML = `
+        ${summaryCard('Total Alerts', total, 'govblue')}
+        ${summaryCard('Pending', pending, 'warningyellow')}
+        ${summaryCard('Resolved', resolved, 'successgreen')}
+        ${summaryCard('Urgent', urgent, 'dangerred')}
+      `;
+    }
+
+    function summaryCard(label, count, color) {
+      return `
+        <div class="bg-white p-4 rounded-xl shadow">
+          <p class="text-sm text-gray-500">${label}</p>
+          <p class="text-2xl font-bold text-${color}">${count}</p>
+        </div>
+      `;
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('alertsTableBody');
+      tbody.innerHTML = '';
+
+      const search = document.getElementById('searchInput').value.toLowerCase();
+      const status = document.getElementById('statusFilter').value;
+      const type = document.getElementById('typeFilter').value;
+
+      alerts
+        .filter(a => (!status || a.status === status))
+        .filter(a => (!type || a.type === type))
+        .filter(a => a.description.toLowerCase().includes(search))
+        .forEach(a => {
+          const tr = document.createElement('tr');
+          tr.className = 'hover:bg-gray-50';
+          tr.innerHTML = `
+            <td class="py-2 px-3">${a.id}</td>
+            <td class="py-2 px-3">${a.type.replace(/_/g, ' ')}</td>
+            <td class="py-2 px-3">${a.location}</td>
+            <td class="py-2 px-3">${new Date(a.createdAt).toLocaleDateString()}</td>
+            <td class="py-2 px-3">${a.description}</td>
+            <td class="py-2 px-3 font-semibold ${statusColors[a.status] || ''}">${a.status}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+    }
+
+    document.getElementById('searchInput').addEventListener('input', renderTable);
+    document.getElementById('statusFilter').addEventListener('change', renderTable);
+    document.getElementById('typeFilter').addEventListener('change', renderTable);
+
+    fetchAlerts();
+  </script>
+</body>
+</html>

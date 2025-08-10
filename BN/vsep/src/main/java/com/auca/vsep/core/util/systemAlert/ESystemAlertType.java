@@ -1,0 +1,5 @@
+package com.auca.vsep.core.util.systemAlert;
+
+public enum ESystemAlertType {
+    GENERAL, WELCOME, HEALTH_REQUEST, UMUGANDA_REMINDER, ALERT, EVENT_UPDATE, APPROVAL, UMUGANDA_EVENT_CREATED, REJECTION
+}

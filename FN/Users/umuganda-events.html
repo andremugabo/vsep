@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Umuganda Events - Resident</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            govblue: '#0072CE',
+            govyellow: '#FCD116',
+            govgreen: '#009739',
+            govred: '#E31937'
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-[#E3F4F6] font-sans min-h-screen flex">
+
+  <!-- Sidebar -->
+  <aside class="bg-white w-64 p-6 shadow-md hidden md:block h-screen sticky top-0">
+    <h2 class="text-2xl font-bold text-govblue mb-6">VSEP</h2>
+    <ul class="space-y-4 text-gray-700 text-sm">
+      <li><a href="./dashboard.html" class="flex items-center gap-3 hover:text-govblue font-medium">🏠 Dashboard</a></li>
+      <li><a href="./report-health.html" class="flex items-center gap-3 hover:text-govblue font-medium">🩺 Report Health Issue</a></li>
+      <li><a href="./umuganda-events.html" class="flex items-center gap-3 text-govblue font-medium">🌱 Umuganda Events</a></li>
+      <li><a href="./report-alert.html" class="flex items-center gap-3 hover:text-govblue font-medium">🚨 Report Alert</a></li>
+      <li>
+        <a href="#" id="logoutLink" class="flex items-center gap-3 text-red-600 hover:text-red-800 font-medium">
+          🚪 Logout
+        </a>
+      </li>
+    </ul>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="flex-1 p-6">
+    <div class="flex justify-between items-center mb-6 flex-wrap gap-2">
+      <h1 class="text-3xl font-bold text-govblue">Upcoming Umuganda Events</h1>
+      <h1 id="welcomeMsg" class="text-3xl font-bold text-govblue">Welcome, User</h1>
+      <a href="logout.html" class="bg-govyellow text-gray-800 px-4 py-2 rounded hover:bg-yellow-400">Logout</a>
+    </div>
+
+    <!-- Events Table -->
+    <section class="bg-white p-6 rounded-xl shadow">
+      <table class="min-w-full text-left border border-gray-200 rounded-lg overflow-hidden">
+        <thead class="bg-govblue text-white text-xs uppercase tracking-wider">
+          <tr>
+            <th class="px-4 py-3">Date</th>
+            <th class="px-4 py-3">Names</th>
+            <th class="px-4 py-3">Description</th>
+            <th class="px-4 py-3">Status</th>
+          </tr>
+        </thead>
+        <tbody id="eventsBody" class="divide-y divide-gray-100 text-gray-700">
+          <!-- JS will add rows here -->
+        </tbody>
+      </table>
+    </section>
+
+    <!-- Attendance History -->
+    <section class="bg-white p-6 rounded-xl shadow mt-8">
+      <h2 class="text-xl font-semibold text-govblue mb-4">My Attendance History</h2>
+      <ul id="attendanceHistory" class="list-disc list-inside text-gray-700 space-y-1">
+        <!-- JS will add attendance history here -->
+      </ul>
+    </section>
+  </main>
+
+  <script type="module">
+    import { protectPage } from '../SERVICES/authServices/authGuard.js';
+    import { logout } from '../SERVICES/authServices/authService.js';
+
+    protectPage(['VILLAGER']);
+
+    document.getElementById('logoutLink')?.addEventListener('click', e => {
+      e.preventDefault(); 
+      logout();
+    });
+
+    // DOM Elements
+    const welcomeMsg = document.getElementById('welcomeMsg');
+    const eventsBody = document.getElementById('eventsBody');
+    const attendanceHistory = document.getElementById('attendanceHistory');
+
+    let userAttendance = [];
+
+    function renderEvents(attendanceData) {
+      eventsBody.innerHTML = '';
+      attendanceData.forEach(event => {
+        console.log(event.user.email)
+        const tr = document.createElement('tr');
+        tr.classList.add('hover:bg-gray-50', 'transition');
+
+        // Determine status display and color
+        let statusClass = '';
+        let statusText = '';
+        
+        switch(event.status) {
+          case 'PRESENT':
+            statusClass = 'bg-govgreen text-white';
+            statusText = 'Present ✓';
+            break;
+          case 'ABSENT':
+            statusClass = 'bg-govred text-white';
+            statusText = 'Absent ✗';
+            break;
+          case 'PENDING':
+            statusClass = 'bg-govyellow text-gray-800';
+            statusText = 'Pending';
+            break;
+          default:
+            statusClass = 'bg-gray-200 text-gray-800';
+            statusText = 'Unknown';
+        }
+
+        // Format date
+        const eventDate = new Date(event.createdAt);
+        const formattedDate = eventDate.toLocaleDateString('en-US', {
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric'
+        });
+
+        tr.innerHTML = `
+          <td class="px-4 py-3">${formattedDate}</td>
+          <td class="px-4 py-3">${event.user.firstName +" "+ event.user.lastName}</td>
+          <td class="px-4 py-3">${event.description || 'Community activity'}</td>
+          <td class="px-4 py-3">
+            <span class="px-2 py-1 rounded-full text-xs ${statusClass}">${statusText}</span>
+          </td>
+        `;
+
+        eventsBody.appendChild(tr);
+      });
+    }
+
+    function renderAttendanceHistory(attendanceData) {
+      attendanceHistory.innerHTML = '';
+      
+      if (!attendanceData || attendanceData.length === 0) {
+        attendanceHistory.innerHTML = '<li class="text-gray-500">You have no attendance records yet.</li>';
+        return;
+      }
+
+      // Group by status for better display
+      const presentEvents = attendanceData.filter(e => e.status === 'PRESENT');
+      const absentEvents = attendanceData.filter(e => e.status === 'ABSENT');
+      const pendingEvents = attendanceData.filter(e => e.status === 'PENDING');
+
+      if (presentEvents.length > 0) {
+        const heading = document.createElement('li');
+        heading.className = 'font-semibold text-govgreen mt-2';
+        heading.textContent = 'Present Events:';
+        attendanceHistory.appendChild(heading);
+        
+        presentEvents.forEach(event => {
+          const li = document.createElement('li');
+          li.className = 'ml-4';
+          li.textContent = `${new Date(event.createdAt).toLocaleDateString()} - ${event.status}`;
+          attendanceHistory.appendChild(li);
+        });
+      }
+
+      if (absentEvents.length > 0) {
+        const heading = document.createElement('li');
+        heading.className = 'font-semibold text-govred mt-2';
+        heading.textContent = 'Absent Events:';
+        attendanceHistory.appendChild(heading);
+        
+        absentEvents.forEach(event => {
+          const li = document.createElement('li');
+          li.className = 'ml-4';
+          li.textContent = `${new Date(event.createdAt).toLocaleDateString()} - ${event.status}`;
+          attendanceHistory.appendChild(li);
+        });
+      }
+
+      if (pendingEvents.length > 0) {
+        const heading = document.createElement('li');
+        heading.className = 'font-semibold text-govyellow mt-2';
+        heading.textContent = 'Pending Events:';
+        attendanceHistory.appendChild(heading);
+        
+        pendingEvents.forEach(event => {
+          const li = document.createElement('li');
+          li.className = 'ml-4';
+          li.textContent = `${new Date(event.createdAt).toLocaleDateString()} - ${event.status}`;
+          attendanceHistory.appendChild(li);
+        });
+      }
+    }
+
+    async function fetchUserAttendance(userId) {
+      try {
+        const res = await fetch(`http://localhost:8080/api/attendances/user/${userId}`);
+        if (!res.ok) throw new Error('Failed to fetch attendance data');
+        const attendanceData = await res.json();
+        
+        // Store the full attendance data for rendering
+        userAttendance = attendanceData;
+
+        renderEvents(attendanceData);
+        renderAttendanceHistory(attendanceData);
+      } catch (error) {
+        console.error('Error fetching attendance:', error);
+        alert('Unable to fetch your attendance history. Please try again later.');
+      }
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      const currentUserJSON = localStorage.getItem('currentUser');
+      if (!currentUserJSON) {
+        console.warn('No user found in localStorage');
+        return;
+      }
+
+      const currentUser = JSON.parse(currentUserJSON);
+      const fullName = `${currentUser.firstName ?? ''} ${currentUser.lastName ?? ''}`.trim();
+      if (welcomeMsg && fullName) {
+        welcomeMsg.textContent = `Welcome, ${fullName}`;
+      }
+
+      if (currentUser.id) {
+        fetchUserAttendance(currentUser.id);
+      } else {
+        console.warn('User ID missing in localStorage');
+      }
+    });
+  </script>
+</body>
+</html>

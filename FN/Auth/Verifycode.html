@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Verify Reset Code</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .material-icons { vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-[#A6E7FF] min-h-screen flex flex-col justify-between">
+
+  <main class="flex-grow flex flex-col items-center p-6">
+    <div class="bg-white shadow-xl rounded-xl w-full max-w-2xl p-8 mt-10">
+      <h1 class="text-3xl font-bold text-[#0072CE] mb-2 text-center">Verify Reset Code</h1>
+      <p class="text-gray-700 text-center mb-6">Enter the 6-digit code sent to your email to reset your password</p>
+
+      <p id="maskedEmail" class="text-center font-medium text-gray-600 mb-6">Code sent to </p>
+
+      <form id="verifyForm" action="/verify-code" method="post" class="space-y-6">
+        <div class="flex justify-center gap-4 mb-4">
+          <input type="text" maxlength="1" inputmode="numeric" pattern="\d*" required
+            class="w-12 h-12 text-center text-2xl border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[#0072CE]" />
+          <input type="text" maxlength="1" inputmode="numeric" pattern="\d*" required
+            class="w-12 h-12 text-center text-2xl border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[#0072CE]" />
+          <input type="text" maxlength="1" inputmode="numeric" pattern="\d*" required
+            class="w-12 h-12 text-center text-2xl border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[#0072CE]" />
+          <input type="text" maxlength="1" inputmode="numeric" pattern="\d*" required
+            class="w-12 h-12 text-center text-2xl border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[#0072CE]" />
+          <input type="text" maxlength="1" inputmode="numeric" pattern="\d*" required
+            class="w-12 h-12 text-center text-2xl border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[#0072CE]" />
+          <input type="text" maxlength="1" inputmode="numeric" pattern="\d*" required
+            class="w-12 h-12 text-center text-2xl border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[#0072CE]" />
+        </div>
+
+        <p class="text-center text-gray-700 mb-4">
+          Code expires in <span id="timer" class="font-semibold">5:00</span>
+        </p>
+
+        <button type="submit"
+          class="w-full bg-[#0072CE] hover:bg-[#005fa3] text-white py-2 px-4 rounded font-semibold transition flex items-center justify-center gap-2">
+          <span class="material-icons">verified</span> Verify Code
+        </button>
+
+        <p class="text-center text-gray-700 mt-4">
+          Didn't receive the code? 
+          <button type="button" id="resendBtn" disabled class="text-[#0072CE] font-medium hover:underline ml-1">Resend Code</button>
+        </p>
+
+        <p class="text-center text-gray-600 text-sm mt-2">
+          You can request a new code in <span id="resendTimer" class="font-semibold">0:30</span>
+        </p>
+
+        <p class="text-center mt-6">
+          <a href="Forgetpassword.html" class="text-[#0072CE] font-medium hover:underline">&larr; Back to Forgot Password</a>
+        </p>
+      </form>
+    </div>
+  </main>
+
+  <footer class="text-center text-gray-900 text-sm py-4 bg-[#A6E7FF]">
+    &copy; 2025 Gabiro Village Service Enhancement Platform. All rights reserved.
+  </footer>
+
+  <script>
+    // Show masked email
+    function maskEmail(email) {
+      const [name, domain] = email.split("@");
+      const visible = name.slice(0, 3);
+      const masked = "*".repeat(Math.max(2, name.length - 3));
+      return visible + masked + "@" + domain;
+    }
+
+    const emailFromStorage = localStorage.getItem("resetEmail");
+    const emailElement = document.getElementById("maskedEmail");
+    if (emailFromStorage) {
+      emailElement.textContent = "Code sent to " + maskEmail(emailFromStorage);
+    }
+
+    // Timer logic
+    let timeLeft = 300; // 5 minutes
+    let resendLeft = 30;
+    const timerDisplay = document.getElementById("timer");
+    const resendTimerDisplay = document.getElementById("resendTimer");
+    const resendBtn = document.getElementById("resendBtn");
+
+    function format(seconds) {
+      const m = Math.floor(seconds / 60);
+      const s = String(seconds % 60).padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    const mainTimer = setInterval(() => {
+      if (timeLeft > 0) {
+        timeLeft--;
+        timerDisplay.textContent = format(timeLeft);
+      } else {
+        clearInterval(mainTimer);
+      }
+    }, 1000);
+
+    const resendTimer = setInterval(() => {
+      if (resendLeft > 0) {
+        resendLeft--;
+        resendTimerDisplay.textContent = format(resendLeft);
+      } else {
+        resendBtn.disabled = false;
+        resendTimerDisplay.textContent = "0:00";
+        clearInterval(resendTimer);
+      }
+    }, 1000);
+
+    // Autofocus next input
+    document.querySelectorAll(".code-inputs input, div.flex > input").forEach((input, index, allInputs) => {
+      input.addEventListener("input", () => {
+        if (input.value && index < allInputs.length - 1) {
+          allInputs[index + 1].focus();
+        }
+      });
+    });
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Admin Dashboard - Reports Analysis</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            govblue: '#0072CE',
+            govyellow: '#FCD116',
+            govgreen: '#009739',
+            lightblue: '#A6E7FF',
+            govred: '#E53E3E'
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @media print {
+      .no-print { display: none !important; }
+      .sidebar { display: none !important; }
+      body { background: white; padding: 0; }
+      .print-full-width { width: 100% !important; margin: 0 !important; }
+    }
+    
+    .chart-container {
+      position: relative;
+      height: 300px;
+      width: 100%;
+    }
+    
+    .fade-in {
+      animation: fadeIn 0.3s ease-in;
+    }
+    
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    
+    .status-badge {
+      padding: 0.25rem 0.5rem;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: capitalize;
+    }
+    
+    .loading-spinner {
+      border: 3px solid rgba(0, 0, 0, 0.1);
+      border-radius: 50%;
+      border-top: 3px solid #0072CE;
+      width: 24px;
+      height: 24px;
+      animation: spin 1s linear infinite;
+      display: inline-block;
+    }
+    
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body class="bg-[#E3F4F6] min-h-screen text-gray-800 font-sans flex print:bg-white">
+
+  <!-- Sidebar -->
+  <aside class="sidebar bg-white w-64 p-6 shadow-md hidden md:block h-screen sticky top-0 no-print print:hidden">
+    <h2 class="text-2xl font-bold text-govblue mb-6">VSEP</h2>
+    <ul class="space-y-4 text-gray-700 text-sm">
+      <li><a href="../Admin/dashboard.html" class="flex items-center gap-3 hover:text-govblue font-medium">🏠 Dashboard</a></li>
+      <li><a href="../Admin/manage-users.html" class="flex items-center gap-3 hover:text-govblue font-medium">👥 Manage Users</a></li>
+      <li><a href="../Admin/manage-umuganda.html" class="flex items-center gap-3 hover:text-govblue font-medium">🌿 Manage Umuganda</a></li>
+      <li><a href="../Admin/health-reports.html" class="flex items-center gap-3 hover:text-govblue font-medium">🏥 Health Reports</a></li>
+      <li><a href="../Admin/alerts.html" class="flex items-center gap-3 hover:text-govblue font-medium">🚨 Alerts</a></li>
+      <li><a href="../Admin/report.html" class="flex items-center gap-3 text-govblue px-3 py-2 rounded font-medium">📊 Reports Analysis</a></li>
+      <li><a href="../Admin/Data Analysis.html" class="flex items-center gap-3 hover:text-govblue font-medium">📈 Data Analysis</a></li>
+      <li>
+        <a href="#" id="logoutLink" class="flex items-center gap-3 text-red-600 hover:text-red-800 font-medium" onclick="logoutUser()">
+          🚪 Logout
+        </a>
+      </li>
+    </ul>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="flex-1 p-6 print:p-0 print-full-width">
+    <div class="flex justify-between items-center mb-6 print:hidden">
+      <header class="mb-6" role="banner">
+        <h1 id="welcomeMsg" class="text-3xl font-bold text-govblue">DashBoard</h1>
+        <p class="text-sm text-gray-500">VillageLeader Dashboard – Gabiro Village</p>
+      </header>
+      <button id="logoutButton" class="bg-govyellow text-gray-800 px-4 py-2 rounded hover:bg-yellow-400 no-print">Logout</button>
+    </div>
+
+    <!-- Date Filters -->
+    <div class="bg-white p-4 rounded-xl shadow mb-6 no-print print:hidden">
+      <div class="flex flex-wrap items-center gap-4">
+        <div class="flex-1 min-w-[200px]">
+          <label for="fromDate" class="block text-sm font-medium text-gray-700 mb-1">From Date</label>
+          <input type="date" id="fromDate" class="w-full border rounded px-3 py-2 focus:ring-govblue focus:border-govblue">
+        </div>
+        <div class="flex-1 min-w-[200px]">
+          <label for="toDate" class="block text-sm font-medium text-gray-700 mb-1">To Date</label>
+          <input type="date" id="toDate" class="w-full border rounded px-3 py-2 focus:ring-govblue focus:border-govblue">
+        </div>
+        <div class="flex-1 min-w-[200px]">
+          <label for="reportType" class="block text-sm font-medium text-gray-700 mb-1">Report Type</label>
+          <select id="reportType" class="w-full border rounded px-3 py-2 focus:ring-govblue focus:border-govblue">
+            <option value="all">All Reports</option>
+            <option value="health">Health Reports</option>
+            <option value="security">Security Alerts</option>
+            <option value="umuganda">Umuganda Events</option>
+          </select>
+        </div>
+        <div class="flex items-end">
+          <button onclick="loadData()" class="bg-govblue text-white px-4 py-2 rounded hover:bg-blue-700 flex items-center gap-2">
+            <span id="filterButtonText">Apply Filters</span>
+            <span id="filterSpinner" class="loading-spinner hidden"></span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stat Cards -->
+    <div id="statCards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+      <!-- Cards will be populated by JavaScript -->
+      <div class="bg-white p-4 rounded-md shadow text-center animate-pulse h-24"></div>
+      <div class="bg-white p-4 rounded-md shadow text-center animate-pulse h-24"></div>
+      <div class="bg-white p-4 rounded-md shadow text-center animate-pulse h-24"></div>
+      <div class="bg-white p-4 rounded-md shadow text-center animate-pulse h-24"></div>
+    </div>
+
+    <!-- Charts Section -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+      <!-- Service Distribution -->
+      <div class="bg-white p-4 rounded-xl shadow fade-in">
+        <h2 class="text-lg font-semibold mb-4 text-govblue">Service Distribution</h2>
+        <div class="chart-container">
+          <canvas id="servicePieChart"></canvas>
+        </div>
+      </div>
+      
+      <!-- Status Distribution -->
+      <div class="bg-white p-4 rounded-xl shadow fade-in">
+        <h2 class="text-lg font-semibold mb-4 text-govblue">Status Distribution</h2>
+        <div class="chart-container">
+          <canvas id="statusPieChart"></canvas>
+        </div>
+      </div>
+      
+      <!-- Trends Over Time -->
+      <div class="bg-white p-4 rounded-xl shadow fade-in lg:col-span-2">
+        <h2 class="text-lg font-semibold mb-4 text-govblue">Trends Over Time</h2>
+        <div class="chart-container" style="height: 350px;">
+          <canvas id="trendsLineChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Reports Table -->
+    <div class="bg-white p-6 rounded-xl shadow fade-in">
+      <div class="flex justify-between items-center mb-4">
+        <h2 class="text-xl font-semibold text-govblue">Detailed Reports</h2>
+        <div class="flex items-center gap-2 no-print">
+          <button onclick="exportToPDF()" class="flex items-center gap-2 bg-govblue text-white px-3 py-1 rounded text-sm hover:bg-blue-700">
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            Export PDF
+          </button>
+          <button onclick="exportToCSV()" class="flex items-center gap-2 bg-govgreen text-white px-3 py-1 rounded text-sm hover:bg-green-700">
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+            </svg>
+            Export CSV
+          </button>
+        </div>
+      </div>
+      
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-200">
+          <thead class="bg-govblue">
+            <tr>
+              <th class="px-6 py-3 text-left text-xs font-medium text-white uppercase tracking-wider">Date</th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-white uppercase tracking-wider">Service</th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-white uppercase tracking-wider">Type</th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-white uppercase tracking-wider">Status</th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-white uppercase tracking-wider">Description</th>
+            </tr>
+          </thead>
+          <tbody id="reportData" class="bg-white divide-y divide-gray-200">
+            <tr>
+              <td colspan="5" class="px-6 py-4 text-center text-gray-500">Loading data...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      
+      <div class="flex justify-between items-center mt-4 no-print">
+        <div class="text-sm text-gray-500">
+          Showing <span id="startItem">1</span> to <span id="endItem">10</span> of <span id="totalItems">0</span> entries
+        </div>
+        <div class="flex gap-1">
+          <button id="prevPage" class="px-3 py-1 border rounded text-sm disabled:opacity-50" disabled>Previous</button>
+          <button id="nextPage" class="px-3 py-1 border rounded text-sm disabled:opacity-50" disabled>Next</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // Initialize jsPDF
+    const { jsPDF } = window.jspdf;
+    
+    // Chart instances
+    let servicePieChart, statusPieChart, trendsLineChart;
+    let allReports = [];
+    let currentPage = 1;
+    const itemsPerPage = 10;
+
+    // Initialize dashboard
+    document.addEventListener('DOMContentLoaded', () => {
+      // Set default date range (last 30 days)
+      const today = new Date();
+      const lastMonth = new Date();
+      lastMonth.setMonth(lastMonth.getMonth() - 1);
+      
+      document.getElementById('fromDate').valueAsDate = lastMonth;
+      document.getElementById('toDate').valueAsDate = today;
+      
+      // Load initial data
+      loadData();
+      
+      // Event listeners
+      document.getElementById('logoutButton').addEventListener('click', logoutUser);
+      document.getElementById('prevPage').addEventListener('click', () => {
+        if (currentPage > 1) {
+          currentPage--;
+          updateReportTable();
+        }
+      });
+      
+      document.getElementById('nextPage').addEventListener('click', () => {
+        const totalPages = Math.ceil(allReports.length / itemsPerPage);
+        if (currentPage < totalPages) {
+          currentPage++;
+          updateReportTable();
+        }
+      });
+    });
+
+    // Main data loading function
+    // Main data loading function
+async function loadData() {
+  try {
+    // Show loading state
+    document.getElementById('filterButtonText').textContent = 'Loading...';
+    document.getElementById('filterSpinner').classList.remove('hidden');
+    
+    const fromDate = document.getElementById('fromDate').value;
+    const toDate = document.getElementById('toDate').value;
+    const reportType = document.getElementById('reportType').value;
+    
+    // Fetch data from actual APIs
+    const [umugandaData, healthData, securityData] = await Promise.all([
+      fetch(`http://localhost:8080/api/umuganda?startDate=${fromDate}&endDate=${toDate}`).then(response => response.json()),
+      fetch(`http://localhost:8080/api/health-requests?startDate=${fromDate}&endDate=${toDate}`).then(response => response.json()),
+      fetch(`http://localhost:8080/api/securityAlerts?startDate=${fromDate}&endDate=${toDate}`).then(response => response.json())
+    ]);
+    
+    // Combine all reports
+    allReports = [
+      ...umugandaData.map(item => ({ 
+        ...item, 
+        type: 'Umuganda', 
+        service: 'Community',
+        date: item.date || item.createdAt,
+        status: item.status || (item.active ? 'UPCOMING' : 'COMPLETED')
+      })),
+      ...healthData.map(item => ({ 
+        ...item, 
+        type: 'Health', 
+        service: 'Health',
+        date: item.date || item.createdAt,
+        status: item.status || 'PENDING'
+      })),
+      ...securityData.map(item => ({ 
+        ...item, 
+        type: 'Security', 
+        service: 'Security',
+        date: item.date || item.createdAt,
+        status: item.status || 'ACTIVE'
+      }))
+    ];
+    
+    // Filter by report type if needed
+    if (reportType !== 'all') {
+      allReports = allReports.filter(report => {
+        if (reportType === 'health') return report.service === 'Health';
+        if (reportType === 'security') return report.service === 'Security';
+        if (reportType === 'umuganda') return report.service === 'Community';
+        return true;
+      });
+    }
+    
+    // Sort by date (newest first)
+    allReports.sort((a, b) => new Date(b.date) - new Date(a.date));
+    
+    // Update UI
+    updateStatCards();
+    updateCharts();
+    updateReportTable();
+    
+  } catch (error) {
+    console.error('Error loading data:', error);
+    alert('Failed to load data. Please try again.');
+  } finally {
+    // Reset loading state
+    document.getElementById('filterButtonText').textContent = 'Apply Filters';
+    document.getElementById('filterSpinner').classList.add('hidden');
+  }
+}
+
+
+    // Simulate API call (replace with actual fetch)
+    function simulateApiCall(type, fromDate, toDate) {
+      return new Promise(resolve => {
+        setTimeout(() => {
+          const count = type === 'umuganda' ? 15 : type === 'health' ? 32 : 8;
+          const data = Array.from({ length: count }, (_, i) => {
+            const randomDays = Math.floor(Math.random() * 30);
+            const date = new Date(new Date(fromDate).getTime() + (randomDays * 24 * 60 * 60 * 1000));
+            
+            return {
+              id: `${type}-${i}`,
+              date: date.toISOString().split('T')[0],
+              description: `Sample ${type} report ${i + 1}`,
+              status: getRandomStatus(type),
+              ...(type === 'health' && { issueType: ['Medical', 'Sanitation', 'Disease'][i % 3] }),
+              ...(type === 'security' && { alertType: ['Theft', 'Violence', 'Suspicious'][i % 3] }),
+              ...(type === 'umuganda' && { 
+                location: `Sector ${i % 5 + 1}`,
+                participants: Math.floor(Math.random() * 50) + 10
+              })
+            };
+          });
+          
+          resolve(data);
+        }, 800);
+      });
+    }
+    
+    function getRandomStatus(type) {
+      const statuses = {
+        health: ['PENDING', 'IN_PROGRESS', 'RESOLVED', 'URGENT'],
+        security: ['ACTIVE', 'RESOLVED', 'URGENT'],
+        umuganda: ['UPCOMING', 'COMPLETED', 'CANCELLED']
+      };
+      
+      const typeStatuses = statuses[type] || ['PENDING', 'COMPLETED'];
+      return typeStatuses[Math.floor(Math.random() * typeStatuses.length)];
+    }
+
+    // Update stat cards
+    function updateStatCards() {
+      const statCards = document.getElementById('statCards');
+      
+      const umugandaCount = allReports.filter(r => r.service === 'Community').length;
+      const healthCount = allReports.filter(r => r.service === 'Health').length;
+      const securityCount = allReports.filter(r => r.service === 'Security').length;
+      
+      // Count resolved cases
+      const resolvedCount = allReports.filter(r => 
+        ['RESOLVED', 'COMPLETED', 'APPROVED'].includes(r.status)
+      ).length;
+      
+      statCards.innerHTML = `
+        <div class="bg-white p-4 rounded-md shadow text-center hover:bg-blue-50 transition fade-in">
+          <h3 class="text-sm text-gray-600">Health Reports</h3>
+          <p class="text-3xl font-bold text-govblue">${healthCount}</p>
+          <p class="text-xs text-gray-500">${getPercentage(healthCount, allReports.length)}% of total</p>
+        </div>
+        <div class="bg-white p-4 rounded-md shadow text-center hover:bg-blue-50 transition fade-in">
+          <h3 class="text-sm text-gray-600">Security Alerts</h3>
+          <p class="text-3xl font-bold text-govred">${securityCount}</p>
+          <p class="text-xs text-gray-500">${getPercentage(securityCount, allReports.length)}% of total</p>
+        </div>
+        <div class="bg-white p-4 rounded-md shadow text-center hover:bg-blue-50 transition fade-in">
+          <h3 class="text-sm text-gray-600">Umuganda Events</h3>
+          <p class="text-3xl font-bold text-govyellow">${umugandaCount}</p>
+          <p class="text-xs text-gray-500">${getPercentage(umugandaCount, allReports.length)}% of total</p>
+        </div>
+        <div class="bg-white p-4 rounded-md shadow text-center hover:bg-blue-50 transition fade-in">
+          <h3 class="text-sm text-gray-600">Resolved Cases</h3>
+          <p class="text-3xl font-bold text-govgreen">${resolvedCount}</p>
+          <p class="text-xs text-gray-500">${getPercentage(resolvedCount, allReports.length)}% of total</p>
+        </div>
+      `;
+    }
+
+    // Update charts
+    function updateCharts() {
+      // Service Distribution Pie Chart
+      if (servicePieChart) servicePieChart.destroy();
+      
+      const serviceCounts = {
+        Health: allReports.filter(r => r.service === 'Health').length,
+        Security: allReports.filter(r => r.service === 'Security').length,
+        Community: allReports.filter(r => r.service === 'Community').length
+      };
+      
+      const serviceCtx = document.getElementById('servicePieChart').getContext('2d');
+      servicePieChart = new Chart(serviceCtx, {
+        type: 'pie',
+        data: {
+          labels: ['Health', 'Security', 'Community'],
+          datasets: [{
+            data: Object.values(serviceCounts),
+            backgroundColor: ['#0072CE', '#E53E3E', '#FCD116'],
+            borderWidth: 1
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: 'bottom'
+            },
+            tooltip: {
+              callbacks: {
+                label: function(context) {
+                  const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                  const value = context.raw;
+                  const percentage = Math.round((value / total) * 100);
+                  return `${context.label}: ${value} (${percentage}%)`;
+                }
+              }
+            }
+          }
+        }
+      });
+
+      // Status Distribution Pie Chart
+      if (statusPieChart) statusPieChart.destroy();
+      
+      const statusCounts = {
+        Pending: allReports.filter(r => 
+          ['PENDING', 'UPCOMING'].includes(r.status)
+        ).length,
+        Resolved: allReports.filter(r => 
+          ['RESOLVED', 'COMPLETED', 'APPROVED'].includes(r.status)
+        ).length,
+        Active: allReports.filter(r => 
+          ['ACTIVE', 'IN_PROGRESS'].includes(r.status)
+        ).length,
+        Urgent: allReports.filter(r => r.status === 'URGENT').length,
+        Cancelled: allReports.filter(r => r.status === 'CANCELLED').length
+      };
+      
+      const statusCtx = document.getElementById('statusPieChart').getContext('2d');
+      statusPieChart = new Chart(statusCtx, {
+        type: 'pie',
+        data: {
+          labels: Object.keys(statusCounts).filter(k => statusCounts[k] > 0),
+          datasets: [{
+            data: Object.values(statusCounts).filter(v => v > 0),
+            backgroundColor: ['#A6E7FF', '#009739', '#FCD116', '#E53E3E', '#666'],
+            borderWidth: 1
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: 'bottom'
+            },
+            tooltip: {
+              callbacks: {
+                label: function(context) {
+                  const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                  const value = context.raw;
+                  const percentage = Math.round((value / total) * 100);
+                  return `${context.label}: ${value} (${percentage}%)`;
+                }
+              }
+            }
+          }
+        }
+      });
+
+      // Trends Line Chart
+      if (trendsLineChart) trendsLineChart.destroy();
+      
+      // Group by date
+      const dateMap = {};
+      allReports.forEach(report => {
+        const dateStr = formatDate(report.date, 'short');
+        if (!dateMap[dateStr]) {
+          dateMap[dateStr] = { Health: 0, Security: 0, Community: 0 };
+        }
+        dateMap[dateStr][report.service]++;
+      });
+      
+      const dates = Object.keys(dateMap).sort();
+      const healthTrend = dates.map(date => dateMap[date].Health);
+      const securityTrend = dates.map(date => dateMap[date].Security);
+      const communityTrend = dates.map(date => dateMap[date].Community);
+      
+      const trendsCtx = document.getElementById('trendsLineChart').getContext('2d');
+      trendsLineChart = new Chart(trendsCtx, {
+        type: 'line',
+        data: {
+          labels: dates,
+          datasets: [
+            {
+              label: 'Health',
+              data: healthTrend,
+              borderColor: '#0072CE',
+              backgroundColor: '#0072CE20',
+              fill: true,
+              tension: 0.4,
+              borderWidth: 2
+            },
+            {
+              label: 'Security',
+              data: securityTrend,
+              borderColor: '#E53E3E',
+              backgroundColor: '#E53E3E20',
+              fill: true,
+              tension: 0.4,
+              borderWidth: 2
+            },
+            {
+              label: 'Community',
+              data: communityTrend,
+              borderColor: '#FCD116',
+              backgroundColor: '#FCD11620',
+              fill: true,
+              tension: 0.4,
+              borderWidth: 2
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: 'top'
+            },
+            tooltip: {
+              mode: 'index',
+              intersect: false
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              ticks: {
+                precision: 0
+              }
+            },
+            x: {
+              grid: {
+                display: false
+              }
+            }
+          }
+        }
+      });
+    }
+
+    // Update report table with pagination
+    function updateReportTable() {
+      const tableBody = document.getElementById('reportData');
+      const startIndex = (currentPage - 1) * itemsPerPage;
+      const endIndex = Math.min(startIndex + itemsPerPage, allReports.length);
+      const paginatedReports = allReports.slice(startIndex, endIndex);
+      
+      // Update pagination info
+      document.getElementById('startItem').textContent = startIndex + 1;
+      document.getElementById('endItem').textContent = endIndex;
+      document.getElementById('totalItems').textContent = allReports.length;
+      
+      // Update pagination buttons
+      document.getElementById('prevPage').disabled = currentPage === 1;
+      document.getElementById('nextPage').disabled = endIndex >= allReports.length;
+      
+      if (allReports.length === 0) {
+        tableBody.innerHTML = `
+          <tr>
+            <td colspan="5" class="px-6 py-4 text-center text-gray-500">No reports found for the selected filters</td>
+          </tr>
+        `;
+        return;
+      }
+      
+      tableBody.innerHTML = '';
+      
+      paginatedReports.forEach(report => {
+        const row = document.createElement('tr');
+        const statusClass = getStatusClass(report.status);
+        
+        row.innerHTML = `
+          <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+            ${formatDate(report.date)}
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+            ${report.service}
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+            ${report.type || report.issueType || report.alertType || 'N/A'}
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap">
+            <span class="status-badge ${statusClass}">
+              ${report.status}
+            </span>
+          </td>
+          <td class="px-6 py-4 text-sm text-gray-500">
+            ${report.description || 'No description provided'}
+          </td>
+        `;
+        tableBody.appendChild(row);
+      });
+    }
+
+    // Export to PDF
+    async function exportToPDF() {
+      try {
+        // Show loading state
+        const exportBtn = document.querySelector('button[onclick="exportToPDF()"]');
+        const originalText = exportBtn.innerHTML;
+        exportBtn.innerHTML = '<span class="loading-spinner"></span> Exporting...';
+        exportBtn.disabled = true;
+        
+        const doc = new jsPDF('p', 'pt', 'a4');
+        const elements = [
+          document.getElementById('statCards'),
+          document.getElementById('servicePieChart').parentElement,
+          document.getElementById('statusPieChart').parentElement,
+          document.getElementById('trendsLineChart').parentElement,
+          document.querySelector('.bg-white.p-6.rounded-xl.shadow') // Reports table
+        ];
+        
+        // Hide non-print elements
+        const noPrintElements = document.querySelectorAll('.no-print');
+        noPrintElements.forEach(el => el.style.visibility = 'hidden');
+        
+        let position = 20;
+        
+        // Add title
+        doc.setFontSize(18);
+        doc.setTextColor(0, 114, 206); // govblue
+        doc.text('VSEP Reports Analysis', 40, 40);
+        doc.setFontSize(12);
+        doc.setTextColor(100, 100, 100);
+        
+        const fromDate = document.getElementById('fromDate').value;
+        const toDate = document.getElementById('toDate').value;
+        doc.text(`Date Range: ${formatDate(fromDate)} to ${formatDate(toDate)}`, 40, 60);
+        
+        position = 80;
+        
+        for (const element of elements) {
+          const canvas = await html2canvas(element, {
+            scale: 2,
+            useCORS: true,
+            logging: false,
+            backgroundColor: '#FFFFFF'
+          });
+          
+          const imgData = canvas.toDataURL('image/png');
+          const imgProps = doc.getImageProperties(imgData);
+          const pdfWidth = doc.internal.pageSize.getWidth() - 80;
+          const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+          
+          // Add new page if needed
+          if (position + pdfHeight > doc.internal.pageSize.getHeight() - 20) {
+            doc.addPage();
+            position = 20;
+          }
+          
+          doc.addImage(imgData, 'PNG', 40, position, pdfWidth, pdfHeight);
+          position += pdfHeight + 30;
+        }
+        
+        // Add footer
+        const totalPages = doc.internal.getNumberOfPages();
+        for (let i = 1; i <= totalPages; i++) {
+          doc.setPage(i);
+          doc.setFontSize(10);
+          doc.setTextColor(150);
+          doc.text(`Page ${i} of ${totalPages}`, doc.internal.pageSize.getWidth() - 60, doc.internal.pageSize.getHeight() - 20);
+          doc.text('Generated by VSEP System', 40, doc.internal.pageSize.getHeight() - 20);
+        }
+        
+        // Save the PDF
+        doc.save(`VSEP_Reports_${formatDate(new Date(), 'file')}.pdf`);
+        
+      } catch (error) {
+        console.error('Error generating PDF:', error);
+        alert('Failed to generate PDF. Please try again.');
+      } finally {
+        // Restore visibility and button state
+        const noPrintElements = document.querySelectorAll('.no-print');
+        noPrintElements.forEach(el => el.style.visibility = 'visible');
+        
+        const exportBtn = document.querySelector('button[onclick="exportToPDF()"]');
+        exportBtn.innerHTML = originalText;
+        exportBtn.disabled = false;
+      }
+    }
+    
+    // Export to CSV
+    function exportToCSV() {
+      try {
+        // Get headers from the first report
+        const headers = ['Date', 'Service', 'Type', 'Status', 'Description'];
+        
+        // Prepare CSV content
+        let csvContent = headers.join(',') + '\n';
+        
+        allReports.forEach(report => {
+          const row = [
+            `"${formatDate(report.date)}"`,
+            `"${report.service}"`,
+            `"${report.type || report.issueType || report.alertType || ''}"`,
+            `"${report.status}"`,
+            `"${(report.description || '').replace(/"/g, '""')}"`
+          ];
+          csvContent += row.join(',') + '\n';
+        });
+        
+        // Create download link
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.setAttribute('href', url);
+        link.setAttribute('download', `VSEP_Reports_${formatDate(new Date(), 'file')}.csv`);
+        link.style.visibility = 'hidden';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        
+      } catch (error) {
+        console.error('Error generating CSV:', error);
+        alert('Failed to generate CSV. Please try again.');
+      }
+    }
+
+    // Helper functions
+    function formatDate(dateString, format = 'display') {
+      if (!dateString) return 'N/A';
+      
+      const date = new Date(dateString);
+      if (isNaN(date.getTime())) return 'Invalid Date';
+      
+      if (format === 'file') {
+        return date.toISOString().split('T')[0].replace(/-/g, '');
+      }
+      
+      if (format === 'short') {
+        return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      }
+      
+      return date.toLocaleDateString('en-US', { 
+        year: 'numeric', 
+        month: 'short', 
+        day: 'numeric' 
+      });
+    }
+
+    function getPercentage(part, total) {
+      return total > 0 ? Math.round((part / total) * 100) : 0;
+    }
+
+    function getStatusClass(status) {
+      if (!status) return 'bg-gray-100 text-gray-800';
+      status = status.toUpperCase();
+      
+      if (status.includes('PENDING') || status.includes('UPCOMING')) 
+        return 'bg-blue-100 text-blue-800';
+      if (status.includes('RESOLVED') || status.includes('COMPLETED') || status.includes('APPROVED')) 
+        return 'bg-green-100 text-green-800';
+      if (status.includes('URGENT')) 
+        return 'bg-red-100 text-red-800';
+      if (status.includes('ACTIVE') || status.includes('IN_PROGRESS')) 
+        return 'bg-yellow-100 text-yellow-800';
+      if (status.includes('CANCELLED')) 
+        return 'bg-gray-100 text-gray-800';
+      
+      return 'bg-gray-100 text-gray-800';
+    }
+    
+    function logoutUser() {
+      // Clear any session data
+      localStorage.removeItem('authToken');
+      sessionStorage.removeItem('userData');
+      
+      // Redirect to login page
+      window.location.href = '../';
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,207 @@
+<script type="module">
+  import { protectPage } from '../SERVICES/authServices/authGuard.js';
+  protectPage(['ADMIN', 'VILLAGER_ADMIN', 'COMMUNITY_LEADER']);
+  document.getElementById('logoutLink').addEventListener('click', e => {
+      e.preventDefault(); 
+      logout();
+    });
+</script>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Health Reports</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            govblue: '#0072CE',
+            govyellow: '#FCD116',
+            govgreen: '#009739'
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-[#E3F4F6] min-h-screen text-gray-800 font-sans flex">
+
+  <!-- Sidebar -->
+  <aside class="bg-white w-64 p-6 shadow-md hidden md:block h-screen sticky top-0">
+    <h2 class="text-2xl font-bold text-govblue mb-6">VSEP</h2>
+    <ul class="space-y-4 text-gray-700 text-sm">
+      <li><a href="../Admin/dashboard.html" class="flex items-center gap-3 hover:text-govblue font-medium">🏠 Dashboard</a></li>
+      <li><a href="../Admin/manage-users.html" class="flex items-center gap-3 hover:text-govblue font-medium">👥 Manage Users</a></li>
+      <li><a href="../Admin/manage-umuganda.html" class="flex items-center gap-3 hover:text-govblue font-medium">🌿 Manage Umuganda</a></li>
+      <li><a href="../Admin/health-reports.html" class="flex items-center gap-3 hover:text-govblue font-medium">🏥 Health Reports</a></li>
+      <li><a href="../Admin/alerts.html" class="flex items-center gap-3 hover:text-govblue font-medium">🚨 Alerts</a></li>
+      <li><a href="../Admin/report.html" class="flex items-center gap-3 text-govblue font-medium">📊 Reports Analysis</a></li>
+      <li><a href="../Admin/Data Analysis.html" class="flex items-center gap-3 text-govblue font-medium">📊 Data Analysis</a></li>
+      <li>
+        <a href="#" id="logoutLink" class="flex items-center gap-3 text-red-600 hover:text-red-800 font-medium">
+          🚪 Logout
+        </a>
+      </li>
+    </ul>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="flex-1 p-6">
+    <div class="flex justify-between items-center mb-6">
+      <h1 class="text-3xl font-bold text-govblue">Health Reports</h1>
+      <a href="logout.html" class="bg-govyellow text-gray-800 px-4 py-2 rounded hover:bg-yellow-400">Logout</a>
+    </div>
+
+    <section class="bg-white p-6 rounded-xl shadow">
+      <h2 class="text-xl font-semibold mb-4 text-govblue">Reported Health Issues</h2>
+      <div class="overflow-x-auto">
+        <table class="min-w-full text-sm text-left border border-gray-200 rounded-lg overflow-hidden">
+          <thead class="bg-govblue text-white text-xs uppercase tracking-wider">
+            <tr>
+              <!-- <th class="px-4 py-3">ID</th> -->
+              <th class="px-4 py-3">Name</th>
+              <th class="px-4 py-3">Issue</th>
+              <th class="px-4 py-3">Date</th>
+              <th class="px-4 py-3">Status</th>
+              <th class="px-4 py-3">Resolution Notes</th>
+              <th class="px-4 py-3">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-100 bg-white text-gray-700" id="reportTable">
+            <!-- Dynamic Rows -->
+          </tbody>
+        </table>
+        <p class="text-sm text-gray-500 text-center mt-4" id="reportCount">Loading reports...</p>
+      </div>
+    </section>
+    <!-- Resolution Modal -->
+    <div id="resolutionModal" class="fixed inset-0 z-50 bg-black bg-opacity-50 flex items-center justify-center hidden">
+      <div class="bg-white p-6 rounded-lg w-96 shadow-lg">
+        <h3 class="text-lg font-semibold text-govblue mb-4">Add Resolution Notes</h3>
+        <textarea id="resolutionInput" class="w-full border p-2 rounded mb-4" rows="4" placeholder="Write resolution notes..."></textarea>
+        <div class="flex justify-end space-x-2">
+          <button id="cancelModal" class="bg-gray-300 px-4 py-2 rounded hover:bg-gray-400">Cancel</button>
+          <button id="saveResolution" class="bg-govblue text-white px-4 py-2 rounded hover:bg-blue-700">Save</button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <script type="module">
+
+import { logout } from '../SERVICES/authServices/authService.js';
+
+// Handle logout
+document.getElementById('logoutLink').addEventListener('click', e => {
+  e.preventDefault();
+  logout();
+});
+
+let reports = [];
+let selectedReportId = null; 
+
+// Fetch health reports from API
+async function fetchReports() {
+  try {
+    const response = await fetch('http://localhost:8080/api/health-requests');
+    if (!response.ok) throw new Error('Failed to fetch reports');
+    const data = await response.json();
+    reports = data;
+    renderReports();
+  } catch (error) {
+    console.error('Fetch error:', error);
+    document.getElementById('reportCount').textContent = 'Failed to load reports.';
+  }
+}
+
+// Render reports in the table
+function renderReports() {
+  const tbody = document.getElementById('reportTable');
+  const countText = document.getElementById('reportCount');
+  tbody.innerHTML = '';
+
+  if (reports.length === 0) {
+    countText.textContent = 'No health reports available.';
+    return;
+  }
+
+  reports.forEach(report => {
+    const row = document.createElement('tr');
+    row.className = 'hover:bg-gray-50';
+
+    const userName = report.user ? `${report.user.firstName} ${report.user.lastName}` : 'Unknown';
+    const createdDate = new Date(report.createdAt).toLocaleDateString();
+    const status = report.status.charAt(0).toUpperCase() + report.status.slice(1).toLowerCase();
+
+    row.innerHTML = `
+      <td class="px-4 py-3">${userName}</td>
+      <td class="px-4 py-3">${report.description}</td>
+      <td class="px-4 py-3">${createdDate}</td>
+      <td class="px-4 py-3 ${report.status === 'PENDING' ? 'text-yellow-600' : 'text-green-600'}">${status}</td>
+      <td class="px-4 py-3">
+        ${report.resolutionNotes ? report.resolutionNotes : '<em class="text-gray-400">Pending</em>'}
+      </td>
+      <td class="px-4 py-3 space-x-2">
+        <button onclick="openResolutionModal('${report.id}')" class="bg-govblue text-white px-3 py-1 rounded text-xs hover:bg-blue-700">Resolve</button>
+      </td>
+    `;
+    tbody.appendChild(row);
+  });
+
+  countText.textContent = `Showing ${reports.length} reports`;
+}
+
+// Open the modal to resolve a report
+window.openResolutionModal = function (reportId) {
+  selectedReportId = reportId;
+  document.getElementById('resolutionInput').value = '';
+  document.getElementById('resolutionModal').classList.remove('hidden');
+};
+
+// Close modal
+document.getElementById('cancelModal').addEventListener('click', () => {
+  document.getElementById('resolutionModal').classList.add('hidden');
+  selectedReportId = null;
+});
+
+// Save resolution and send PATCH request with plain string
+document.getElementById('saveResolution').addEventListener('click', async () => {
+  const notes = document.getElementById('resolutionInput').value.trim().replace(/^["']|["']$/g, '');
+  if (!notes) {
+    alert('Please enter resolution notes.');
+    return;
+  }
+
+  try {
+    const response = await fetch(`http://localhost:8080/api/health-requests/${selectedReportId}/resolution-notes`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(notes) 
+    });
+
+    if (!response.ok) throw new Error('Failed to resolve report');
+
+    document.getElementById('resolutionModal').classList.add('hidden');
+    selectedReportId = null;
+    await fetchReports(); 
+  } catch (err) {
+    console.error('Update failed:', err);
+    alert('Error saving resolution.');
+  }
+});
+
+// Initial load
+fetchReports();
+
+
+  </script>
+
+</body>
+</html>

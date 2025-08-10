@@ -1,0 +1,319 @@
+
+<script type="module">
+  import { protectPage,logout } from '../SERVICES/';
+  protectPage(['ADMIN', 'VILLAGER_ADMIN', 'COMMUNITY_LEADER']);
+  document.getElementById('logoutLink').addEventListener('click', e => {
+      e.preventDefault(); 
+      logout();
+    });
+</script>
+<script type="module">
+  import { protectPage } from '../SERVICES/authServices/authGuard.js';
+  protectPage(['ADMIN', 'VILLAGER_ADMIN', 'COMMUNITY_LEADER']);
+</script>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Manage Users</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            govblue: '#0072CE',
+            govyellow: '#FCD116',
+            govgreen: '#009739'
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-[#E3F4F6] min-h-screen text-gray-800 font-sans flex">
+
+  <!-- Sidebar -->
+  <aside class="bg-white w-64 p-6 shadow-md hidden md:block h-screen sticky top-0">
+    <h2 class="text-2xl font-bold text-govblue mb-6">VSEP</h2>
+    <ul class="space-y-4 text-gray-700 text-sm">
+      <li><a href="../Admin/dashboard.html" class="flex items-center gap-3 hover:text-govblue font-medium">🏠 Dashboard</a></li>
+      <li><a href="../Admin/manage-users.html" class="flex items-center gap-3 hover:text-govblue font-medium">👥 Manage Users</a></li>
+      <li><a href="../Admin/manage-umuganda.html" class="flex items-center gap-3 hover:text-govblue font-medium">🌿 Manage Umuganda</a></li>
+      <li><a href="../Admin/health-reports.html" class="flex items-center gap-3 hover:text-govblue font-medium">🏥 Health Reports</a></li>
+      <li><a href="../Admin/alerts.html" class="flex items-center gap-3 hover:text-govblue font-medium">🚨 Alerts</a></li>
+      <li><a href="../Admin/report.html" class="flex items-center gap-3 text-govblue font-medium">📊 Reports Analysis</a></li>
+      <li><a href="../Admin/Data Analysis.html" class="flex items-center gap-3 text-govblue font-medium">📊 Data Analysis</a></li>
+      <li>
+        <a href="#" id="logoutLink" class="flex items-center gap-3 text-red-600 hover:text-red-800 font-medium">
+          🚪 Logout
+        </a>
+      </li>
+    </ul>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="flex-1 p-6">
+    <div class="flex justify-between items-center mb-6">
+      <h1 class="text-3xl font-bold text-govblue">Manage Users</h1>
+      <div class="flex justify-between">
+      <button type="button" onclick="window.location.href='register-user.html'"  class="bg-govgreen text-gray-800 px-4 py-2 rounded hover:bg-green-400 mr-4">Register</button>
+      <a href="logout.html" class="bg-govyellow text-gray-800 px-4 py-2 rounded hover:bg-yellow-400">Logout</a>
+      </div>
+    </div>
+
+    <!-- User Table -->
+    <section class="bg-white p-6 rounded-xl shadow">
+      <h2 class="text-xl font-semibold mb-4 text-govblue">Registered Users</h2>
+      <div class="overflow-x-auto">
+        <table class="min-w-full text-sm text-left border border-gray-200 rounded-lg overflow-hidden">
+          <thead class="bg-govblue text-white text-xs uppercase tracking-wider">
+            <tr>
+              <th class="px-4 py-3">#</th>
+              <th class="px-4 py-3">Name</th>
+              <th class="px-4 py-3">Email</th>
+              <th class="px-4 py-3">Role</th>
+              <th class="px-4 py-3">Status</th>
+              <th class="px-4 py-3">Action</th>
+            </tr>
+          </thead>
+          <tbody id="userTableBody" class="divide-y divide-gray-100 bg-white text-gray-700">
+            <!-- Dynamic user rows will go here -->
+          </tbody>
+        </table>
+        <p class="text-sm text-gray-500 text-center mt-4" id="userCount">Showing 0 users</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Edit User Modal -->
+  <div id="editModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden">
+    <div class="bg-white rounded-lg p-6 w-full max-w-md">
+      <h3 class="text-lg font-semibold mb-4 text-govblue">Edit User</h3>
+      <form id="editUserForm" class="space-y-4">
+        <input type="hidden" id="editUserId" />
+        <div>
+          <label for="editUserName" class="block text-sm font-medium text-gray-700">Name</label>
+          <input type="text" id="editUserName" class="mt-1 block w-full border rounded p-2" required />
+        </div>
+        <div>
+          <label for="editUserEmail" class="block text-sm font-medium text-gray-700">Email</label>
+          <input type="email" id="editUserEmail" class="mt-1 block w-full border rounded p-2" required />
+        </div>
+        <div>
+          <label for="editUserRole" class="block text-sm font-medium text-gray-700">Role</label>
+          <select id="editUserRole" class="mt-1 block w-full border rounded p-2" required>
+            
+          </select>
+        </div>
+        <div>
+          <label for="editUserGender" class="block text-sm font-medium text-gray-700">Gender</label>
+          <select id="editUserGender" class="mt-1 block w-full border rounded p-2" required>
+            
+          </select>
+        </div>
+        
+        <div>
+          <label for="editUserStatus" class="block text-sm font-medium text-gray-700">Status</label>
+          <select id="editUserStatus" class="mt-1 block w-full border rounded p-2" required>
+            
+          </select>
+        </div>
+        <div class="flex justify-end space-x-4 pt-4">
+          <button type="button" id="cancelEditBtn" class="px-4 py-2 rounded border border-gray-300 hover:bg-gray-100">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded bg-govblue text-white hover:bg-blue-700">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module">
+    import { logout } from '../SERVICES/authServices/authService.js';
+    import {
+      getAllUsers,
+      updateUser,
+      updateUserActiveStatus,
+      getUserById
+    } from '../SERVICES/usersServices/userService.js';
+  
+    document.getElementById('logoutLink').addEventListener('click', e => {
+      e.preventDefault();
+      logout();
+    });
+  
+    let users = [];
+  
+    const tbody = document.getElementById("userTableBody");
+    const countText = document.getElementById("userCount");
+    const editModal = document.getElementById("editModal");
+    const editUserForm = document.getElementById("editUserForm");
+    const editUserIdInput = document.getElementById("editUserId");
+    const editUserNameInput = document.getElementById("editUserName");
+    const editUserEmailInput = document.getElementById("editUserEmail");
+    const editUserRoleSelect = document.getElementById("editUserRole");
+    const editUserGenderSelect = document.getElementById("editUserGender");
+    const editUserStatusSelect = document.getElementById("editUserStatus");
+    const cancelEditBtn = document.getElementById("cancelEditBtn");
+  
+    async function fetchUsers() {
+      try {
+        users = await getAllUsers();
+        renderUsers();
+      } catch (error) {
+        console.error("Failed to load users:", error);
+      }
+    }
+  
+    function renderUsers() {
+      tbody.innerHTML = '';
+      users.forEach((user, index) => {
+        console.log(user)
+        const tr = document.createElement('tr');
+        const status = user.active ? "Active" : "Inactive";
+        tr.classList.add("hover:bg-gray-50", "transition");
+        tr.innerHTML = `
+          <td class="px-4 py-3">${index + 1}</td>
+          <td class="px-4 py-3">${user.firstName} ${user.lastName}</td>
+          <td class="px-4 py-3">${user.email}</td>
+          <td class="px-4 py-3">${formatRole(user.role)}</td>
+          <td class="px-4 py-3 ${user.active ? 'text-green-600' : 'text-red-600'}">${status}</td>
+          <td class="px-4 py-3 space-x-2">
+            ${!user.active ? 
+              `<button onclick="approveUser('${user.id}')" class="bg-govblue text-white px-3 py-1 rounded text-xs hover:bg-blue-700">Approve</button>` : 
+              `<button onclick="openEditModal('${user.id}')" class="bg-govblue text-white px-3 py-1 rounded text-xs hover:bg-blue-700">Edit</button>
+               <button onclick="deactivateUser('${user.id}')" class="bg-red-500 text-white px-3 py-1 rounded text-xs hover:bg-red-600">Deactivate</button>`
+            }
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+      countText.textContent = `Showing ${users.length} users`;
+    }
+  
+    async function approveUser(id) {
+      try {
+        await updateUserActiveStatus(id, true);
+        alert("User approved.");
+        fetchUsers();
+      } catch (error) {
+        alert("Failed to approve user.");
+        console.error(error);
+      }
+    }
+  
+    async function deactivateUser(id) {
+      try {
+        await updateUserActiveStatus(id, false);
+        alert("User deactivated.");
+        fetchUsers();
+      } catch (error) {
+        alert("Failed to deactivate user.");
+        console.error(error);
+      }
+    }
+  
+    async function openEditModal(id) {
+      try {
+        const user = await getUserById(id);
+        if (!user) return alert("User not found");
+  
+        editUserIdInput.value = user.id;
+        editUserNameInput.value = user.firstName;
+        editUserEmailInput.value = user.email;
+        editUserRoleSelect.value = user.role;
+        editUserStatusSelect.value = user.active ? "true" : "false";
+        editUserGenderSelect.value = user.gender;
+  
+        editModal.classList.remove('hidden');
+      } catch (error) {
+        alert("Failed to load user.");
+        console.error(error);
+      }
+    }
+  
+    function closeEditModal() {
+      editModal.classList.add('hidden');
+      editUserForm.reset();
+    }
+  
+    editUserForm.addEventListener('submit', async function (e) {
+  e.preventDefault();
+  const id = editUserIdInput.value;
+
+  const updatedUser = {
+    firstName: editUserNameInput.value.trim(),
+    email: editUserEmailInput.value.trim(),
+    role: editUserRoleSelect.value,
+    active: editUserStatusSelect.value === "true",
+    gender: editUserGenderSelect.value
+  };
+
+  try {
+    await updateUser(id, updatedUser);
+    alert('User updated successfully');
+    closeEditModal();
+    fetchUsers();
+  } catch (error) {
+    alert("Failed to update user.");
+    console.error(error);
+  }
+});
+
+  
+    function formatRole(role) {
+      return role.replace(/_/g, " ").toLowerCase().replace(/(^|\s)\S/g, l => l.toUpperCase());
+    }
+  
+    function populateSelectOptions(selectElement, options, formatter = x => x) {
+      selectElement.innerHTML = "";
+      options.forEach(option => {
+        const opt = document.createElement("option");
+        opt.value = option;
+        opt.textContent = formatter(option);
+        selectElement.appendChild(opt);
+      });
+    }
+  
+    async function fetchRoles() {
+      const res = await fetch("http://localhost:8080/api/roles");
+      const data = await res.json(); 
+      populateSelectOptions(editUserRoleSelect, data, formatRole);
+    }
+  
+    function populateStatusSelect() {
+      const statuses = [
+        { label: "Active", value: "true" },
+        { label: "Inactive", value: "false" }
+      ];
+      populateSelectOptions(editUserStatusSelect, statuses.map(s => s.value), val => {
+        return val === "true" ? "Active" : "Inactive";
+      });
+    }
+
+    async function fetchGenders() {
+      const res = await fetch("http://localhost:8080/api/genders");
+      const data = await res.json(); 
+      populateSelectOptions(editUserGenderSelect, data);
+    }
+
+fetchGenders();
+
+  
+    cancelEditBtn.addEventListener('click', closeEditModal);
+  
+    // Initialize
+    fetchUsers();
+    fetchRoles();
+    populateStatusSelect();
+  
+    // Expose functions globally
+    window.approveUser = approveUser;
+    window.deactivateUser = deactivateUser;
+    window.openEditModal = openEditModal;
+  </script>
+  
+    
+</body>
+</html>

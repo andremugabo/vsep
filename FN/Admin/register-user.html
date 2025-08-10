@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Register User</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            govblue: '#0072CE',
+            govyellow: '#FCD116',
+            govgreen: '#009739'
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-[#E3F4F6] min-h-screen flex items-center justify-center">
+
+  <div class="bg-white p-8 rounded-lg shadow-md w-full max-w-lg">
+    <h2 class="text-2xl font-bold text-govblue mb-6">Register New User</h2>
+    <form id="registerForm" class="space-y-4">
+      <div>
+        <label for="firstName" class="block text-sm font-medium">First Name</label>
+        <input type="text" id="firstName" class="w-full mt-1 p-2 border rounded" required>
+      </div>
+
+      <div>
+        <label for="lastName" class="block text-sm font-medium">Last Name</label>
+        <input type="text" id="lastName" class="w-full mt-1 p-2 border rounded" required>
+      </div>
+
+      <div>
+        <label for="email" class="block text-sm font-medium">Email</label>
+        <input type="email" id="email" class="w-full mt-1 p-2 border rounded" required>
+      </div>
+
+      <div>
+        <label for="phone" class="block text-sm font-medium">Phone Number</label>
+        <input type="text" id="phone" class="w-full mt-1 p-2 border rounded" required>
+      </div>
+
+      <div>
+        <label for="password" class="block text-sm font-medium">Password</label>
+        <input type="password" id="password" class="w-full mt-1 p-2 border rounded" required>
+      </div>
+
+      <div>
+        <label for="gender" class="block text-sm font-medium">Gender</label>
+        <select id="gender" class="w-full mt-1 p-2 border rounded" required>
+          <!-- Options populated by JS -->
+        </select>
+      </div>
+
+      <div>
+        <label for="role" class="block text-sm font-medium">Role</label>
+        <select id="role" class="w-full mt-1 p-2 border rounded" required>
+          <!-- Options populated by JS -->
+        </select>
+      </div>
+
+      <div class="flex justify-between items-center mt-6">
+        <button type="submit" class="bg-govblue text-white px-4 py-2 rounded hover:bg-blue-700">Register</button>
+        <a href="manage-users.html" class="text-govblue hover:underline">Back to Users</a>
+      </div>
+    </form>
+  </div>
+
+  <script type="module">
+    import { protectPage } from '../SERVICES/authServices/authGuard.js';
+    import { logout } from '../SERVICES/authServices/authService.js';
+
+    protectPage(['ADMIN', 'VILLAGER_ADMIN', 'COMMUNITY_LEADER']);
+
+    const form = document.getElementById('registerForm');
+    const genderSelect = document.getElementById('gender');
+    const roleSelect = document.getElementById('role');
+
+    async function fetchGenders() {
+      const res = await fetch("http://localhost:8080/api/genders");
+      const genders = await res.json();
+      genders.forEach(g => {
+        const opt = document.createElement('option');
+        opt.value = g;
+        opt.textContent = g.charAt(0) + g.slice(1).toLowerCase();
+        genderSelect.appendChild(opt);
+      });
+    }
+
+    async function fetchRoles() {
+      const res = await fetch("http://localhost:8080/api/roles");
+      const roles = await res.json();
+      roles.forEach(r => {
+        const opt = document.createElement('option');
+        opt.value = r;
+        opt.textContent = r.replace(/_/g, " ").toLowerCase().replace(/(^|\s)\S/g, l => l.toUpperCase());
+        roleSelect.appendChild(opt);
+      });
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const userData = {
+        firstName: form.firstName.value.trim(),
+        lastName: form.lastName.value.trim(),
+        email: form.email.value.trim(),
+        phone: form.phone.value.trim(),
+        password: form.password.value.trim(),
+        gender: form.gender.value,
+        role: form.role.value
+      };
+
+      try {
+        const res = await fetch('http://localhost:8080/api/user/create', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(userData)
+        });
+
+        if (res.ok) {
+          alert("User registered successfully.");
+          form.reset();
+        } else {
+          const errorMsg = await res.text();
+          alert("Registration failed: " + errorMsg);
+        }
+      } catch (err) {
+        console.error(err);
+        alert("Something went wrong.");
+      }
+    });
+
+    // Populate dropdowns
+    fetchGenders();
+    fetchRoles();
+  </script>
+
+</body>
+</html>

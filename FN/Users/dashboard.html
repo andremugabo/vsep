@@ -1,0 +1,154 @@
+<script type="module">
+  import { protectPage } from '../SERVICES/authServices/authGuard.js';
+  protectPage(['VILLAGER']);
+  document.getElementById('logoutLink').addEventListener('click', e => {
+      e.preventDefault(); 
+      logout();
+    });
+</script>
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Resident Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            govblue: '#0072CE',
+            govyellow: '#FCD116',
+            govgreen: '#009739'
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-[#E3F4F6] min-h-screen text-gray-800 font-sans flex">
+
+  <!-- Sidebar -->
+  <aside class="bg-white w-64 p-6 shadow-md hidden md:block h-screen sticky top-0">
+    <h2 class="text-2xl font-bold text-govblue mb-6">VSEP</h2>
+    <ul class="space-y-4 text-gray-700 text-sm">
+      <li><a href="./dashboard.html" class="flex items-center gap-3 text-govblue font-medium">🏠 Dashboard</a></li>
+      <li><a href="./report-health.html" class="flex items-center gap-3 hover:text-govblue font-medium">🩺 Report Health Issue</a></li>
+      <li><a href="./umuganda-events.html" class="flex items-center gap-3 hover:text-govblue font-medium">🌱 Umuganda Events</a></li>
+      <li><a href="./report-alert.html" class="flex items-center gap-3 hover:text-govblue font-medium">🚨 Report Alert</a></li>
+      <li>
+        <a href="#" id="logoutLink" class="flex items-center gap-3 text-red-600 hover:text-red-800 font-medium">
+          🚪 Logout
+        </a>
+      </li>
+    </ul>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="flex-1 p-6">
+    <div class="flex justify-between items-center mb-6">
+        <header class="mb-6" role="banner">
+        <p class="text-sm text-gray-500">Resident Dashboard – Gabiro Village</p>
+      </header>
+      <h1 id="welcomeMsg" class="text-3xl font-bold text-govblue">Welcome, User</h1>
+      <a href="../Auth/Signin.html" class="bg-govyellow text-gray-800 px-4 py-2 rounded hover:bg-yellow-400">Logout</a>
+    </div>
+
+    <!-- Stat Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+      <div class="bg-white p-6 rounded-xl shadow hover:shadow-lg cursor-pointer transition" onclick="location.href='my-health-reports.html'">
+        <h2 class="text-gray-600 text-sm">My Health Reports</h2>
+        <p class="text-2xl font-bold text-govblue">3</p>
+      </div>
+      <div class="bg-white p-6 rounded-xl shadow hover:shadow-lg cursor-pointer transition" onclick="location.href='umuganda-events.html'">
+        <h2 class="text-gray-600 text-sm">Upcoming Umuganda Events</h2>
+        <p class="text-2xl font-bold text-govyellow">2</p>
+      </div>
+      <div class="bg-white p-6 rounded-xl shadow hover:shadow-lg cursor-pointer transition" onclick="location.href='security-alerts-user.html'">
+        <h2 class="text-gray-600 text-sm">Active Security Alerts</h2>
+        <p class="text-2xl font-bold text-govgreen">1</p>
+      </div>
+      <div class="bg-white p-6 rounded-xl shadow hover:shadow-lg cursor-pointer transition" onclick="location.href='submit-health-report.html'">
+        <h2 class="text-gray-600 text-sm">Submit New Health Report</h2>
+        <p class="text-2xl font-bold text-govblue">+</p>
+      </div>
+    </div>
+
+    <!-- Recent Updates -->
+    <section class="bg-white p-6 rounded-xl shadow">
+      <h2 class="text-xl font-semibold mb-4 text-govblue">Recent Updates</h2>
+      <div class="space-y-4" id="recentUpdates">
+        <!-- Cards will be injected here -->
+      </div>
+    </section>
+  </main>
+
+  <!-- JavaScript: Simulated User Data  -->                                                                         
+  <script type="module">
+    import { logout } from '../SERVICES/authServices/authService.js';
+
+    const currentUser = {
+      name: "Marie Uwimana",
+      updates: [
+        {
+          type: "Health Report",
+          message: "Your last health report is being reviewed by CHW Jean Baptiste.",
+          bg: "#F0F9FF",
+          border: "border-govblue",
+          textColor: "text-govblue"
+        },
+        {
+          type: "Umuganda",
+          message: "You are registered for Umuganda on July 20 in Gabiro.",
+          bg: "#FFFBEA",
+          border: "border-govyellow",
+          textColor: "text-govyellow"
+        },
+        {
+          type: "Security Alert",
+          message: "Security alert you submitted (AL-003) is under review.",
+          bg: "#FEF2F2",
+          border: "border-red-500",
+          textColor: "text-red-600"
+        }
+      ]
+    };
+    
+    // Render update cards
+    const container = document.getElementById('recentUpdates');
+    currentUser.updates.forEach(update => {
+      const div = document.createElement('div');
+      div.className = `p-4 rounded shadow-sm border-l-4 ${update.border}`;
+      div.style.backgroundColor = update.bg;
+      div.innerHTML = `
+        <p class="text-sm text-gray-700">
+          <span class="font-semibold ${update.textColor}">${update.type}:</span> ${update.message}
+        </p>
+      `;
+      container.appendChild(div);
+    });
+
+
+    document.addEventListener("DOMContentLoaded", function () {
+    const currentUserJSON = localStorage.getItem('currentUser');
+    if (currentUserJSON) {
+      const currentUser = JSON.parse(currentUserJSON);
+      const fullName = `${currentUser.firstName ?? ''} ${currentUser.lastName ?? ''}`.trim();
+      const welcomeMsg = document.getElementById("welcomeMsg");
+      if (welcomeMsg && fullName) {
+        welcomeMsg.textContent = `Welcome, ${fullName}`;
+      }
+    }
+  });
+  
+    document.getElementById('logoutLink').addEventListener('click', e => {
+      e.preventDefault(); 
+      logout();
+    });
+  </script>
+
+</body>
+</html>

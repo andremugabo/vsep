@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Report Security Alert</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            govblue: '#0072CE',
+            govyellow: '#FCD116',
+            govgreen: '#009739'
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-[#E3F4F6] min-h-screen text-gray-800 font-sans flex">
+
+  <!-- Sidebar -->
+  <aside class="bg-white w-64 p-6 shadow-md hidden md:block h-screen sticky top-0">
+    <h2 class="text-2xl font-bold text-govblue mb-6">VSEP</h2>
+    <ul class="space-y-4 text-gray-700 text-sm">
+      <li><a href="./dashboard.html" class="flex items-center gap-3 hover:text-govblue font-medium">🏠 Dashboard</a></li>
+      <li><a href="./report-health.html" class="flex items-center gap-3 hover:text-govblue font-medium">🩺 Report Health Issue</a></li>
+      <li><a href="./umuganda-events.html" class="flex items-center gap-3 hover:text-govblue font-medium">🌱 Umuganda Events</a></li>
+      <li><a href="./report-alert.html" class="flex items-center gap-3 text-govblue font-medium">🚨 Report Alert</a></li>
+      <li>
+        <a href="#" id="logoutLink" class="flex items-center gap-3 text-red-600 hover:text-red-800 font-medium">
+          🚪 Logout
+        </a>
+      </li>
+    </ul>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="flex-1 p-6">
+    <div class="flex justify-between items-center mb-6">
+      <h1 class="text-3xl font-bold text-govblue">Report Security Alert</h1>
+      <h1 id="welcomeMsg" class="text-3xl font-bold text-govblue">Welcome, User</h1>
+      <a href="#" id="logoutBtn" class="bg-govyellow text-gray-800 px-4 py-2 rounded hover:bg-yellow-400">Logout</a>
+    </div>
+
+    <section class="bg-white p-6 rounded-xl shadow max-w-3xl mx-auto">
+      <form id="alertForm" class="space-y-6">
+        <div>
+          <label for="alertType" class="block text-sm font-medium text-gray-700">Alert Type</label>
+          <select id="alertType" name="alertType" required class="mt-1 w-full px-4 py-2 border rounded-md">
+            <option value="" disabled selected>Loading types...</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="location" class="block text-sm font-medium text-gray-700">Location</label>
+          <select id="location" name="location" required class="mt-1 w-full px-4 py-2 border rounded-md">
+            <option value="" disabled selected>Loading locations...</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="description" class="block text-sm font-medium text-gray-700">Description</label>
+          <textarea id="description" name="description" rows="4" placeholder="Describe the alert details..." required class="mt-1 w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-govblue resize-none"></textarea>
+        </div>
+
+        <div class="text-right">
+          <button type="submit" class="bg-govblue text-white px-6 py-2 rounded hover:bg-blue-700 transition">
+            Submit Alert
+          </button>
+        </div>
+      </form>
+
+      <div id="successMessage" class="mt-4 text-green-600 font-semibold hidden">
+        ✅ Your security alert has been submitted.
+      </div>
+    </section>
+  </main>
+
+  <!-- JS -->
+  <script type="module">
+    import { protectPage } from '../SERVICES/authServices/authGuard.js';
+    import { logout } from '../SERVICES/authServices/authService.js';
+
+    // Protect page
+    protectPage(['VILLAGER']);
+
+    // Display user's name
+    document.addEventListener("DOMContentLoaded", () => {
+      const userJSON = localStorage.getItem('currentUser');
+      if (userJSON) {
+        const user = JSON.parse(userJSON);
+        const fullName = `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim();
+        const welcomeMsg = document.getElementById("welcomeMsg");
+        if (welcomeMsg && fullName) {
+          welcomeMsg.textContent = `Welcome, ${fullName}`;
+        }
+      }
+
+      // Load alert types
+      fetch('http://localhost:8080/api/issue-types')
+        .then(res => res.json())
+        .then(types => {
+          const alertTypeSelect = document.getElementById("alertType");
+          alertTypeSelect.innerHTML = '<option value="" disabled selected>Select type</option>';
+          types.forEach(type => {
+            const opt = document.createElement("option");
+            opt.value = type;
+            opt.textContent = type;
+            alertTypeSelect.appendChild(opt);
+          });
+        })
+        .catch(err => {
+          console.error("Failed to fetch alert types:", err);
+        });
+
+      // Load locations
+      fetch('http://localhost:8080/api/locations')
+        .then(res => res.json())
+        .then(locations => {
+          const locationSelect = document.getElementById("location");
+          locationSelect.innerHTML = '<option value="" disabled selected>Select location</option>';
+          locations.forEach(loc => {
+            const opt = document.createElement("option");
+            opt.value = loc;
+            opt.textContent = loc;
+            locationSelect.appendChild(opt);
+          });
+        })
+        .catch(err => {
+          console.error("Failed to fetch locations:", err);
+        });
+    });
+
+    // Logout handler
+    [document.getElementById('logoutLink'), document.getElementById('logoutBtn')].forEach(link => {
+      link?.addEventListener('click', e => {
+        e.preventDefault();
+        logout();
+      });
+    });
+    
+    // Handle form submit
+    document.getElementById('alertForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+
+      const currentUserStr = localStorage.getItem("currentUser");
+            if (!currentUserStr) {
+              alert("User not logged in.");
+              return;
+            } 
+            const userId = JSON.parse(currentUserStr)
+            console.log(userId.id)
+      
+      const alertData = {
+        user: { id: userId.id },
+        alertType: document.getElementById('alertType').value,
+        location: document.getElementById('location').value,
+        description: document.getElementById('description').value
+      };
+
+      fetch('http://localhost:8080/api/securityAlerts/create', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(alertData)
+      })
+        .then(res => {
+          if (!res.ok) throw new Error("Failed to submit alert");
+          return res.json();
+        })
+        .then(() => {
+          document.getElementById('successMessage').classList.remove('hidden');
+          document.getElementById('alertForm').reset();
+        })
+        .catch(err => {
+          console.error("Submission error:", err);
+          alert("Failed to submit alert. Please try again.");
+        });
+    });
+  </script>
+</body>
+</html>

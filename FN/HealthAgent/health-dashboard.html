@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Health Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            govblue: '#0072CE'
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-[#E3F4F6] text-gray-800 font-sans">
+  <div class="flex min-h-screen">
+    <!-- Sidebar -->
+    <nav class="bg-white w-64 p-6 shadow-md border-r hidden md:block">
+      <h2 class="text-2xl font-bold text-govblue mb-6">VSEP</h2>
+      <ul class="space-y-4 text-gray-700 text-sm">
+        <li>
+          <a href="./health-dashboard.html" class="flex items-center gap-3 hover:text-govblue font-medium">🏠 Dashboard</a>
+        </li>
+        <li>
+          <a href="./Assign CHW.html" class="flex items-center gap-3 hover:text-govblue font-medium">📋 Assign CHW</a>
+        </li>
+        <li>
+          <a href="./CHW Management.html" class="flex items-center gap-3 text-govblue font-medium">👨‍⚕️ CHW Management</a>
+        </li>
+        <li>
+          <a href="../Auth/Signin.html" class="flex items-center gap-3 text-red-600 hover:text-red-800 font-medium">🚪 Logout</a>
+        </li>
+      </ul>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="flex-1 p-6 max-w-7xl mx-auto">
+      <header class="mb-6">
+        <h1 class="text-3xl font-bold text-govblue">Welcome <strong id="userFullName"></strong></h1>
+        <p class="text-sm text-gray-500">Health Dashboard – Gabiro Village</p>
+      </header>
+
+      <!-- Summary Cards -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+        <!-- Total Requests -->
+        <div class="bg-white p-4 rounded-xl shadow border-t-4 border-govblue hover:shadow-lg transition duration-300">
+          <div class="flex items-center space-x-4">
+            <div class="bg-govblue text-white p-3 rounded-full text-2xl">📋</div>
+            <div>
+              <p class="text-sm text-gray-500">Total Requests</p>
+              <p id="totalRequests" class="text-2xl font-bold text-govblue">0</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pending Requests -->
+        <div class="bg-white p-4 rounded-xl shadow border-t-4 border-govblue hover:shadow-lg transition duration-300">
+          <div class="flex items-center space-x-4">
+            <div class="bg-govblue text-white p-3 rounded-full text-2xl">🕒</div>
+            <div>
+              <p class="text-sm text-gray-500">Pending</p>
+              <p id="pendingRequests" class="text-2xl font-bold text-govblue">0</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- In Progress Requests -->
+        <div class="bg-white p-4 rounded-xl shadow border-t-4 border-govblue hover:shadow-lg transition duration-300">
+          <div class="flex items-center space-x-4">
+            <div class="bg-govblue text-white p-3 rounded-full text-2xl">🔄</div>
+            <div>
+              <p class="text-sm text-gray-500">In Progress</p>
+              <p id="inprogressRequests" class="text-2xl font-bold text-govblue">0</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Completed Requests -->
+        <div class="bg-white p-4 rounded-xl shadow border-t-4 border-govblue hover:shadow-lg transition duration-300">
+          <div class="flex items-center space-x-4">
+            <div class="bg-govblue text-white p-3 rounded-full text-2xl">✅</div>
+            <div>
+              <p class="text-sm text-gray-500">Completed</p>
+              <p id="completedRequests" class="text-2xl font-bold text-govblue">0</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Today's Requests -->
+        <div class="bg-white p-4 rounded-xl shadow border-t-4 border-govblue hover:shadow-lg transition duration-300">
+          <div class="flex items-center space-x-4">
+            <div class="bg-govblue text-white p-3 rounded-full text-2xl">📅</div>
+            <div>
+              <p class="text-sm text-gray-500">Today's</p>
+              <p id="todaysRequests" class="text-2xl font-bold text-govblue">0</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filters -->
+      <div class="flex flex-wrap gap-3 mb-6">
+        <input id="searchInput" type="search" placeholder="🔍 Search..." class="border p-2 rounded w-full md:w-64" />
+        <select id="statusFilter" class="border p-2 rounded">
+          <option value="">All Statuses</option>
+          <option value="PENDING">Pending</option>
+          <option value="APPROVED">In Progress</option>
+          <option value="COMPLETED">Completed</option>
+        </select>
+      </div>
+
+      <!-- Health Requests Table -->
+      <div class="bg-white p-6 rounded-xl shadow mb-8">
+        <h2 class="text-xl font-bold mb-4">Health Requests</h2>
+        <div class="overflow-x-auto">
+          <table class="min-w-full text-sm text-left">
+            <thead class="text-gray-600 uppercase text-xs border-b-2 border-gray-100">
+              <tr>
+                <th class="py-2">ID</th>
+                <th class="py-2">Patient</th>
+                <th class="py-2">Status</th>
+                <th class="py-2">Description</th>
+                <th class="py-2">Date</th>
+              </tr>
+            </thead>
+            <tbody id="requestTableBody" class="divide-y divide-gray-100">
+              <!-- Rows will be added by JavaScript -->
+            </tbody>
+          </table>
+          <p id="noResultsMsg" class="hidden text-center py-4 text-gray-500">No requests found.</p>
+        </div>
+      </div>
+
+      <!-- Request Details -->
+      <div class="bg-white p-6 rounded-xl shadow">
+        <h2 class="text-xl font-bold mb-4">Request Details</h2>
+        <div class="flex items-center gap-3 mb-4">
+          <img id="detailImg" src="https://randomuser.me/api/portraits/lego/1.jpg" alt="Patient photo" class="h-12 w-12 rounded-full" />
+          <div>
+            <p id="detailName" class="font-semibold">Select a request</p>
+            <p id="detailPhone" class="text-sm text-gray-500">N/A</p>
+          </div>
+        </div>
+        <div class="text-sm space-y-2">
+          <p><strong>Status:</strong> <span id="detailStatus">N/A</span></p>
+          <p><strong>Date:</strong> <span id="detailDate">N/A</span></p>
+          <p><strong>Description:</strong> <span id="detailCHW">N/A</span></p>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const API_BASE_URL = 'http://localhost:8080/api/health-requests';
+    let allRequests = [];
+
+    // DOM Elements
+    const tbody = document.getElementById("requestTableBody");
+    const searchInput = document.getElementById("searchInput");
+    const statusFilter = document.getElementById("statusFilter");
+
+    // Initialize when page loads
+    document.addEventListener('DOMContentLoaded', fetchAllRequests);
+
+    async function fetchAllRequests() {
+      try {
+        const response = await fetch(API_BASE_URL);
+        if (!response.ok) throw new Error('Failed to fetch');
+        allRequests = await response.json();
+        renderTable();
+        updateSummaryCards();
+      } catch (error) {
+        console.error('Error:', error);
+        tbody.innerHTML = `<tr><td colspan="6" class="py-4 text-center text-red-500">Error loading requests</td></tr>`;
+      }
+    }
+
+    function renderTable() {
+      const searchTerm = searchInput.value.toLowerCase();
+      const statusFilterValue = statusFilter.value;
+      let num = 0;
+      const filtered = allRequests.filter(request => {
+        num ++;  
+        const matchesSearch = (request.patientName?.toLowerCase().includes(searchTerm)) || 
+                              (request.id?.toLowerCase().includes(searchTerm));
+        const matchesStatus = !statusFilterValue || request.status === statusFilterValue;
+        return matchesSearch && matchesStatus;
+      });
+
+      tbody.innerHTML = filtered.length === 0 
+        ? `<tr><td colspan="6" class="py-4 text-center text-gray-500">No matching requests</td></tr>`
+        : filtered.map(request => `
+          <tr class="hover:bg-gray-50 cursor-pointer" 
+              onclick="showDetails('${request.id}')"
+              data-id="${request.id}">
+            <td class="py-3">${request.id.substring(0, 8)}</td>
+            <td class="py-3">${request.user.firstName +" "+ request.user.lastName || 'Unknown'}</td>
+        
+            <td class="py-3">
+              <span class="text-xs px-2 py-1 rounded-full ${getStatusBadgeClass(request.status)}">
+                ${formatStatus(request.status)}
+              </span>
+            </td>
+            <td class="py-3">${request.description || '-'}</td>
+            <td class="py-3">${new Date(request.createdAt).toLocaleDateString()}</td>
+          </tr>`).join('');
+    }
+
+    function updateSummaryCards() {
+      document.getElementById('totalRequests').textContent = allRequests.length;
+      document.getElementById('pendingRequests').textContent = allRequests.filter(r => r.status === 'PENDING').length;
+      document.getElementById('inprogressRequests').textContent = allRequests.filter(r => r.status === 'APPROVED').length;
+      document.getElementById('completedRequests').textContent = allRequests.filter(r => r.status === 'COMPLETED').length;
+      const today = new Date().toDateString();
+      document.getElementById('todaysRequests').textContent = allRequests.filter(r => {
+        const created = new Date(r.createdAt).toDateString();
+        return created === today;
+      }).length;
+    }
+
+    function getStatusBadgeClass(status) {
+      switch (status) {
+        case 'PENDING': return 'bg-yellow-100 text-yellow-800';
+        case 'APPROVED': return 'bg-blue-100 text-blue-800';
+        case 'COMPLETED': return 'bg-green-100 text-green-800';
+        default: return 'bg-gray-100 text-gray-600';
+      }
+    }
+
+    function formatStatus(status) {
+      return status.charAt(0) + status.slice(1).toLowerCase();
+    }
+
+    function getTypeBadgeClass(type) {
+      switch (type) {
+        case 'URGENT': return 'bg-red-100 text-red-800';
+        case 'ROUTINE': return 'bg-green-100 text-green-800';
+        default: return 'bg-gray-100 text-gray-600';
+      }
+    }
+
+    function showDetails(id) {
+      const request = allRequests.find(r => r.id === id);
+      if (!request) return;
+
+      document.getElementById('detailName').textContent = request.user.firstName +" "+ request.user.lastName || 'Unknown';
+      document.getElementById('detailPhone').textContent = request.user.phone || 'N/A';
+      document.getElementById('detailStatus').textContent = formatStatus(request.status);
+      document.getElementById('detailDate').textContent = new Date(request.createdAt).toLocaleString();
+      document.getElementById('detailCHW').textContent = request.description || 'N/A';
+      // Optionally update the photo if you have one; else keep default image
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+    const currentUserJSON = localStorage.getItem('currentUser');
+    let fullName = 'Guest'; // fallback
+    
+    if (currentUserJSON) {
+      try {
+        const currentUser = JSON.parse(currentUserJSON);
+        fullName = `${currentUser.firstName} ${currentUser.lastName}`;
+      } catch (e) {
+        console.error('Error parsing currentUser JSON', e);
+      }
+    }
+    
+    document.getElementById('userFullName').textContent = fullName;
+  });
+
+    // Event listeners for filtering
+    searchInput.addEventListener('input', renderTable);
+    statusFilter.addEventListener('change', renderTable);
+  </script>
+</body>
+</html>

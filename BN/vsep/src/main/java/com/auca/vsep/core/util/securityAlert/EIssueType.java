@@ -1,0 +1,18 @@
+package com.auca.vsep.core.util.securityAlert;
+
+public enum EIssueType {
+    NOISE_DISTURBANCE,
+    THEFT_REPORT,
+    FIRE_RISK,
+    VANDALISM,
+    SUSPICIOUS_ACTIVITY,
+    ASSAULT,
+    PROPERTY_DAMAGE,
+    MISSING_PERSON,
+    TRAFFIC_VIOLATION,
+    VEHICLE_ACCIDENT,
+    DRUG_ACTIVITY,
+    ARMED_INTRUSION,
+    HARASSMENT,
+    CROWD_CONTROL_ISSUE
+}

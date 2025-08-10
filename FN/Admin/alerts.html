@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Security Alerts</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            govblue: '#0072CE',
+            govyellow: '#FCD116',
+            govgreen: '#009739'
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-[#E3F4F6] text-gray-800 font-sans flex">
+
+  <!-- Sidebar -->
+  <aside class="bg-white w-64 p-6 shadow-md hidden md:block h-screen sticky top-0">
+    <h2 class="text-2xl font-bold text-govblue mb-6">VSEP</h2>
+    <ul class="space-y-4 text-gray-700 text-sm">
+      <li><a href="../Admin/dashboard.html" class="flex items-center gap-3 hover:text-govblue font-medium">🏠 Dashboard</a></li>
+      <li><a href="../Admin/manage-users.html" class="flex items-center gap-3 hover:text-govblue font-medium">👥 Manage Users</a></li>
+      <li><a href="../Admin/manage-umuganda.html" class="flex items-center gap-3 hover:text-govblue font-medium">🌿 Manage Umuganda</a></li>
+      <li><a href="../Admin/health-reports.html" class="flex items-center gap-3 hover:text-govblue font-medium">🏥 Health Reports</a></li>
+      <li><a href="../Admin/alerts.html" class="flex items-center gap-3 hover:text-govblue font-medium">🚨 Alerts</a></li>
+      <li><a href="../Admin/report.html" class="flex items-center gap-3 text-govblue font-medium">📊 Reports Analysis</a></li>
+      <li><a href="../Admin/Data Analysis.html" class="flex items-center gap-3 text-govblue font-medium">📊 Data Analysis</a></li>
+      <li>
+        <a href="#" id="logoutLink" class="flex items-center gap-3 text-red-600 hover:text-red-800 font-medium">
+          🚪 Logout
+        </a>
+      </li>
+    </ul>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="flex-1 p-6">
+    <!-- Header -->
+    <div class="flex justify-between items-center mb-6">
+      <h1 class="text-3xl font-bold text-govblue">Security & Safety Alerts</h1>
+      <a href="logout.html" class="bg-govyellow text-gray-800 px-4 py-2 rounded hover:bg-yellow-400">Logout</a>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-6" id="summaryCards">
+      <div class="bg-white p-6 rounded-xl shadow hover:shadow-md transition cursor-pointer">
+        <h2 class="text-gray-600 text-sm">Total Alerts</h2>
+        <p class="text-2xl font-bold text-govblue" id="totalAlerts">0</p>
+      </div>
+      <div class="bg-white p-6 rounded-xl shadow hover:shadow-md transition cursor-pointer">
+        <h2 class="text-gray-600 text-sm">Pending</h2>
+        <p class="text-2xl font-bold text-govyellow" id="pendingAlerts">0</p>
+      </div>
+      <div class="bg-white p-6 rounded-xl shadow hover:shadow-md transition cursor-pointer">
+        <h2 class="text-gray-600 text-sm">Resolved</h2>
+        <p class="text-2xl font-bold text-govgreen" id="resolvedAlerts">0</p>
+      </div>
+      <div class="bg-white p-6 rounded-xl shadow hover:shadow-md transition cursor-pointer">
+        <h2 class="text-gray-600 text-sm">Urgent</h2>
+        <p class="text-2xl font-bold text-red-600" id="urgentAlerts">0</p>
+      </div>
+    </div>
+
+    <!-- Alerts Table -->
+    <section class="bg-white p-6 rounded-xl shadow">
+      <h2 class="text-xl font-semibold mb-4 text-govblue">Active & Resolved Alerts</h2>
+      <div class="overflow-x-auto">
+        <table class="min-w-full text-sm text-left border border-gray-200 rounded-lg overflow-hidden">
+          <thead class="bg-govblue text-white text-xs uppercase tracking-wider">
+            <tr>
+              <th class="px-4 py-3">Alert ID</th>
+              <th class="px-4 py-3">Type</th>
+              <th class="px-4 py-3">Location</th>
+              <th class="px-4 py-3">Date</th>
+              <th class="px-4 py-3">What It's About</th>
+              <th class="px-4 py-3">Status</th>
+              <th class="px-4 py-3">Action</th>
+            </tr>
+          </thead>
+          <tbody id="alertsTableBody" class="divide-y divide-gray-100 bg-white text-gray-700">
+            <!-- Alerts will be injected here -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    // Simple logout logic
+    document.getElementById('logoutLink').addEventListener('click', e => {
+      e.preventDefault(); 
+      window.location.href = '../Auth/Signin.html';
+    });
+
+    const formatDate = (iso) => new Date(iso).toISOString().split('T')[0];
+
+    const statusColor = {
+      PENDING: 'text-yellow-600',
+      RESOLVED: 'text-green-600',
+      URGENT: 'text-red-600'
+    };
+
+    const statusButton = (status) => {
+      if (status === 'RESOLVED') {
+        return `<button class="bg-gray-300 text-gray-600 px-3 py-1 rounded text-xs cursor-not-allowed" disabled>Resolved</button>`;
+      } else {
+        return `<button class="bg-govblue text-white px-3 py-1 rounded text-xs hover:bg-blue-800">Respond</button>`;
+      }
+    };
+
+    const loadAlerts = async () => {
+      try {
+        const res = await fetch('http://localhost:8080/api/securityAlerts');
+        const data = await res.json();
+
+        let total = 0, pending = 0, resolved = 0, urgent = 0;
+        const tbody = document.getElementById('alertsTableBody');
+        tbody.innerHTML = '';
+        console.log(data)
+        data.forEach(alert => {
+          console.log(alert)
+          total++;
+          if (alert.status === 'PENDING') pending++;
+          if (alert.status === 'RESOLVED') resolved++;
+          if (alert.status === 'URGENT') urgent++;
+
+          const row = `
+            <tr class="hover:bg-gray-50 transition">
+              <td class="px-4 py-3">AL-${String(alert.id).padStart(3, '0')}</td>
+              <td class="px-4 py-3">${alert.type.replace(/_/g, ' ')}</td>
+              <td class="px-4 py-3">${alert.location}</td>
+              <td class="px-4 py-3">${formatDate(alert.createdAt)}</td>
+              <td class="px-4 py-3">${alert.description}</td>
+              <td class="px-4 py-3 ${statusColor[alert.status]}">${alert.status}</td>
+              <td class="px-4 py-3">${statusButton(alert.status)}</td>
+            </tr>
+          `;
+          tbody.insertAdjacentHTML('beforeend', row);
+        });
+
+        // Update summary cards
+        document.getElementById('totalAlerts').textContent = total;
+        document.getElementById('pendingAlerts').textContent = pending;
+        document.getElementById('resolvedAlerts').textContent = resolved;
+        document.getElementById('urgentAlerts').textContent = urgent;
+
+      } catch (err) {
+        console.error('Error loading alerts:', err);
+      }
+    };
+
+    loadAlerts();
+  </script>
+</body>
+</html>

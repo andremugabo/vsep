@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>View Attendance</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            govblue: '#0072CE',
+            govyellow: '#FCD116',
+            govgreen: '#009739'
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-[#E3F4F6] min-h-screen text-gray-800 font-sans flex">
+
+  <!-- Sidebar -->
+  <aside class="bg-white w-64 p-6 shadow-md hidden md:block h-screen sticky top-0">
+    <h2 class="text-2xl font-bold text-govblue mb-6">VSEP</h2>
+    <ul class="space-y-4 text-gray-700 text-sm">
+      <li><a href="../Admin/dashboard.html" class="flex items-center gap-3 hover:text-govblue font-medium">🏠 Dashboard</a></li>
+      <li><a href="../Admin/manage-users.html" class="flex items-center gap-3 hover:text-govblue font-medium">👥 Manage Users</a></li>
+      <li><a href="../Admin/manage-umuganda.html" class="flex items-center gap-3 hover:text-govblue font-medium">🌿 Manage Umuganda</a></li>
+      <li><a href="../Admin/health-reports.html" class="flex items-center gap-3 hover:text-govblue font-medium">🏥 Health Reports</a></li>
+      <li><a href="../Admin/alerts.html" class="flex items-center gap-3 hover:text-govblue font-medium">🚨 Alerts</a></li>
+      <li><a href="../Admin/report.html" class="flex items-center gap-3 text-govblue font-medium">📊 Reports Analysis</a></li>
+      <li><a href="../Admin/Data Analysis.html" class="flex items-center gap-3 text-govblue font-medium">📊 Data Analysis</a></li>
+      <li>
+        <a href="#" id="logoutLink" class="flex items-center gap-3 text-red-600 hover:text-red-800 font-medium">
+          🚪 Logout
+        </a>
+      </li>
+    </ul>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="flex-1 p-6">
+    <h1 class="text-3xl font-bold text-govblue mb-6">Event Attendance</h1>
+
+    <div id="attendanceInfo" class="mb-4 text-lg font-medium"></div>
+
+    <table id="attendanceTable" class="min-w-full text-sm text-left border border-gray-200 rounded-lg overflow-hidden">
+      <thead class="bg-govblue text-white text-xs uppercase tracking-wider">
+        <tr>
+          <th class="px-4 py-3">Participant Name</th>
+          <th class="px-4 py-3">Phone Number</th>
+          <th class="px-4 py-3">Status</th>
+          <th class="px-4 py-3">Actions</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-100 bg-white text-gray-700"></tbody>
+    </table>
+
+    <button onclick="window.history.back()" class="mt-6 px-4 py-2 bg-govblue text-white rounded hover:bg-blue-700">
+      ← Back
+    </button>
+  </main>
+
+  <script>
+    // Parse eventId from URL query string
+    const params = new URLSearchParams(window.location.search);
+    const eventId = params.get('eventId');
+
+    const attendanceInfo = document.getElementById('attendanceInfo');
+    const tbody = document.querySelector('#attendanceTable tbody');
+
+    if (!eventId) {
+      attendanceInfo.textContent = 'No event ID provided.';
+      throw new Error('No eventId in URL');
+    }
+
+    // Show loading text while fetching data
+    attendanceInfo.textContent = 'Loading attendance...';
+
+    fetch(`http://localhost:8080/api/attendances/event/${eventId}`)
+      .then(res => {
+        if (!res.ok) throw new Error('Failed to fetch attendance');
+        return res.json();
+      })
+      .then(data => {
+        if (data.length === 0) {
+          attendanceInfo.textContent = 'No participants found for this event.';
+          return;
+        }
+
+        attendanceInfo.textContent = `Attendance for: Umuganda `;
+
+        data.forEach(participant => {
+          const tr = document.createElement('tr');
+          tr.classList.add('hover:bg-gray-100');
+          tr.innerHTML = `
+            <td class="px-4 py-2">${participant.user.firstName} ${participant.user.lastName}</td>
+            <td class="px-4 py-2">${participant.user.phone}</td>
+            <td class="px-4 py-2">
+              <select class="status-select px-2 py-1 border rounded" data-attendance-id="${participant.id}">
+                <option value="PRESENT" ${participant.status === 'PRESENT' ? 'selected' : ''}>PRESENT</option>
+                <option value="ABSENT" ${participant.status === 'ABSENT' ? 'selected' : ''}>ABSENT</option>
+                <option value="EXCUSED" ${participant.status === 'EXCUSED' ? 'selected' : ''}>EXCUSED</option>
+              </select>
+            </td>
+            <td class="px-4 py-2">
+              <button class="update-status-btn bg-govblue text-white px-3 py-1 rounded hover:bg-blue-700" data-attendance-id="${participant.id}">
+                Update
+              </button>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+      })
+      .catch(err => {
+        attendanceInfo.textContent = 'Error loading attendance data.';
+        console.error(err);
+      });
+
+    // Handle Update button clicks
+    tbody.addEventListener('click', (e) => {
+      if (e.target.classList.contains('update-status-btn')) {
+        const attendanceId = e.target.getAttribute('data-attendance-id');
+        const select = tbody.querySelector(`select[data-attendance-id="${attendanceId}"]`);
+        const newStatus = select.value;
+
+        fetch(`http://localhost:8080/api/attendances/${attendanceId}/status`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: newStatus })
+        })
+          .then(res => {
+            if (!res.ok) throw new Error('Failed to update status');
+            return res.json();
+          })
+          .then(updatedAttendance => {
+            alert(`Status updated to ${updatedAttendance.status} successfully.`);
+          })
+          .catch(err => {
+            alert('Error updating attendance status.');
+            console.error(err);
+          });
+      }
+    });
+
+    // Optional: Logout link handler
+    document.getElementById('logoutLink').addEventListener('click', e => {
+      e.preventDefault();
+      // TODO: Add your logout logic here (clear auth, redirect, etc.)
+      alert('Logging out...');
+       window.location.href = '../';
+    });
+  </script>
+
+</body>
+</html>

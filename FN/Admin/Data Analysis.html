@@ -1,0 +1,490 @@
+<script type="module">
+  import { protectPage } from '../SERVICES/authServices/authGuard.js';
+  import { logout } from '../SERVICES/authServices/authService.js';
+  
+  protectPage(['ADMIN', 'VILLAGER_ADMIN', 'COMMUNITY_LEADER']);
+  
+  document.getElementById('logoutLink').addEventListener('click', e => {
+    e.preventDefault(); 
+    logout();
+  });
+</script>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Data Analysis | VSEP</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            govblue: '#0072CE',
+            govyellow: '#FCD116',
+            govgreen: '#009739',
+            lightblue: '#A6E7FF'
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @media print {
+      .no-print { display: none; }
+      .sidebar { display: none; }
+      body { background: white; padding: 0; }
+      .report-section { page-break-after: always; }
+    }
+    .chart-container {
+      position: relative;
+      height: 300px;
+      width: 100%;
+    }
+  </style>
+</head>
+<body class="bg-lightblue min-h-screen text-gray-800 font-sans flex">
+
+  <!-- Sidebar -->
+  <aside class="sidebar bg-white w-64 p-6 shadow-md hidden md:block h-screen sticky top-0 no-print">
+    <h2 class="text-2xl font-bold text-govblue mb-6">VSEP</h2>
+    <ul class="space-y-4 text-gray-700 text-sm">
+      <li><a href="../Admin/dashboard.html" class="flex items-center gap-3 hover:text-govblue font-medium">🏠 Dashboard</a></li>
+      <li><a href="../Admin/manage-users.html" class="flex items-center gap-3 hover:text-govblue font-medium">👥 Manage Users</a></li>
+      <li><a href="../Admin/manage-umuganda.html" class="flex items-center gap-3 hover:text-govblue font-medium">🌿 Manage Umuganda</a></li>
+      <li><a href="../Admin/health-reports.html" class="flex items-center gap-3 hover:text-govblue font-medium">🏥 Health Reports</a></li>
+      <li><a href="../Admin/alerts.html" class="flex items-center gap-3 hover:text-govblue font-medium">🚨 Alerts</a></li>
+      <li><a href="../Admin/report.html" class="flex items-center gap-3 text-govblue font-medium">📊 Reports Analysis</a></li>
+      <li><a href="../Admin/Data Analysis.html" class="flex items-center gap-3 text-govblue font-medium">📊 Data Analysis</a></li>
+      <li>
+        <a href="#" id="logoutLink" class="flex items-center gap-3 text-red-600 hover:text-red-800 font-medium">
+          🚪 Logout
+        </a>
+      </li>
+    </ul>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="flex-1 p-4 md:p-8 space-y-6">
+
+    <!-- Page Header -->
+    <div class="bg-govblue text-white p-4 rounded-md shadow">
+      <h1 class="text-2xl font-bold">Data Analysis Dashboard</h1>
+      <p class="text-sm">Visual insights and service statistics for Gabiro Village</p>
+    </div>
+
+    <!-- Filters -->
+    <div class="flex flex-col sm:flex-row sm:items-center gap-4 bg-white p-4 rounded-md shadow no-print">
+      <div class="flex-1 grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div>
+          <label class="block text-sm font-medium mb-1">Date From</label>
+          <input type="date" id="fromDate" class="p-2 border rounded w-full">
+        </div>
+        <div>
+          <label class="block text-sm font-medium mb-1">Date To</label>
+          <input type="date" id="toDate" class="p-2 border rounded w-full">
+        </div>
+        <div>
+          <label class="block text-sm font-medium mb-1">Report Type</label>
+          <select id="reportType" class="p-2 border rounded w-full">
+            <option value="daily">Daily</option>
+            <option value="weekly">Weekly</option>
+            <option value="monthly">Monthly</option>
+          </select>
+        </div>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="loadData()" class="bg-govblue text-white px-4 py-2 rounded hover:bg-blue-800">
+          Apply Filters
+        </button>
+        <button onclick="exportToPDF()" class="bg-govyellow text-black px-4 py-2 rounded hover:bg-yellow-400">
+          Export PDF
+        </button>
+      </div>
+    </div>
+
+    <!-- Stat Cards -->
+    <div id="statCards" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <!-- Cards will be dynamically inserted here -->
+    </div>
+
+    <!-- Charts Section -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <!-- Service Distribution Pie Chart -->
+      <div class="bg-white p-4 rounded-md shadow report-section">
+        <h2 class="text-lg font-semibold mb-4 text-govblue">Service Distribution</h2>
+        <div class="chart-container">
+          <canvas id="servicePieChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Status Distribution Pie Chart -->
+      <div class="bg-white p-4 rounded-md shadow report-section">
+        <h2 class="text-lg font-semibold mb-4 text-govblue">Status Distribution</h2>
+        <div class="chart-container">
+          <canvas id="statusPieChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Trends Section -->
+    <div class="bg-white p-4 rounded-md shadow report-section">
+      <h2 class="text-lg font-semibold mb-4 text-govblue">Service Trends</h2>
+      <div class="chart-container" style="height: 400px;">
+        <canvas id="trendsLineChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Detailed Reports Section -->
+    <div class="bg-white p-4 rounded-md shadow report-section">
+      <h2 class="text-lg font-semibold mb-4 text-govblue">Detailed Reports</h2>
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-200">
+          <thead class="bg-gray-50">
+            <tr>
+              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Service</th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Description</th>
+            </tr>
+          </thead>
+          <tbody id="reportData" class="bg-white divide-y divide-gray-200">
+            <!-- Data will be inserted here -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // Global variables
+    const { jsPDF } = window.jspdf;
+    let servicePieChart, statusPieChart, trendsLineChart;
+    let allReports = [];
+
+    // Initialize date filters
+    document.addEventListener('DOMContentLoaded', () => {
+      const today = new Date();
+      const lastMonth = new Date();
+      lastMonth.setMonth(lastMonth.getMonth() - 1);
+      
+      document.getElementById('fromDate').valueAsDate = lastMonth;
+      document.getElementById('toDate').valueAsDate = today;
+      
+      loadData();
+    });
+
+    // Main data loading function
+    async function loadData() {
+      const fromDate = document.getElementById('fromDate').value;
+      const toDate = document.getElementById('toDate').value;
+      const reportType = document.getElementById('reportType').value;
+      
+      try {
+        // Fetch all reports data
+        const [umugandaRes, healthRes, securityRes] = await Promise.all([
+          fetch(`http://localhost:8080/api/umuganda?startDate=${fromDate}&endDate=${toDate}`),
+          fetch(`http://localhost:8080/api/health-requests?startDate=${fromDate}&endDate=${toDate}`),
+          fetch(`http://localhost:8080/api/securityAlerts?startDate=${fromDate}&endDate=${toDate}`)
+        ]);
+        
+        const umugandaData = await umugandaRes.json();
+        const healthData = await healthRes.json();
+        const securityData = await securityRes.json();
+        
+        // Combine all reports
+        allReports = [
+          ...umugandaData.map(item => ({ ...item, type: 'Umuganda', service: 'Community' })),
+          ...healthData.map(item => ({ ...item, type: 'Health', service: 'Health' })),
+          ...securityData.map(item => ({ ...item, type: 'Security', service: 'Security' }))
+        ];
+        
+        // Update UI
+        updateStatCards();
+        updateCharts();
+        updateReportTable();
+        
+      } catch (error) {
+        console.error('Error loading data:', error);
+        alert('Failed to load data. Please try again.');
+      }
+    }
+
+    // Update stat cards
+    function updateStatCards() {
+      const statCards = document.getElementById('statCards');
+      
+      const umugandaCount = allReports.filter(r => r.service === 'Community').length;
+      const healthCount = allReports.filter(r => r.service === 'Health').length;
+      const securityCount = allReports.filter(r => r.service === 'Security').length;
+      
+      // Count resolved cases (assuming status field exists)
+      const resolvedCount = allReports.filter(r => 
+        r.status === 'RESOLVED' || r.status === 'COMPLETED' || r.status === 'APPROVED'
+      ).length;
+      
+      statCards.innerHTML = `
+        <div class="bg-white p-4 rounded-md shadow text-center hover:bg-blue-50 transition">
+          <h3 class="text-sm text-gray-600">Health Reports</h3>
+          <p class="text-3xl font-bold text-govblue">${healthCount}</p>
+          <p class="text-xs text-gray-500">${getPercentage(healthCount, allReports.length)}% of total</p>
+        </div>
+        <div class="bg-white p-4 rounded-md shadow text-center hover:bg-blue-50 transition">
+          <h3 class="text-sm text-gray-600">Security Alerts</h3>
+          <p class="text-3xl font-bold text-red-500">${securityCount}</p>
+          <p class="text-xs text-gray-500">${getPercentage(securityCount, allReports.length)}% of total</p>
+        </div>
+        <div class="bg-white p-4 rounded-md shadow text-center hover:bg-blue-50 transition">
+          <h3 class="text-sm text-gray-600">Umuganda Events</h3>
+          <p class="text-3xl font-bold text-govyellow">${umugandaCount}</p>
+          <p class="text-xs text-gray-500">${getPercentage(umugandaCount, allReports.length)}% of total</p>
+        </div>
+        <div class="bg-white p-4 rounded-md shadow text-center hover:bg-blue-50 transition">
+          <h3 class="text-sm text-gray-600">Resolved Cases</h3>
+          <p class="text-3xl font-bold text-green-600">${resolvedCount}</p>
+          <p class="text-xs text-gray-500">${getPercentage(resolvedCount, allReports.length)}% of total</p>
+        </div>
+      `;
+    }
+
+    // Update charts
+    function updateCharts() {
+      // Service Distribution Pie Chart
+      if (servicePieChart) servicePieChart.destroy();
+      
+      const serviceCounts = {
+        Health: allReports.filter(r => r.service === 'Health').length,
+        Security: allReports.filter(r => r.service === 'Security').length,
+        Community: allReports.filter(r => r.service === 'Community').length
+      };
+      
+      servicePieChart = new Chart(
+        document.getElementById('servicePieChart').getContext('2d'), 
+        {
+          type: 'pie',
+          data: {
+            labels: ['Health', 'Security', 'Community'],
+            datasets: [{
+              data: Object.values(serviceCounts),
+              backgroundColor: ['#0072CE', '#FF4C4C', '#FCD116'],
+              borderWidth: 1
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false
+          }
+        }
+      );
+
+      // Status Distribution Pie Chart
+      if (statusPieChart) statusPieChart.destroy();
+      
+      const statusCounts = {
+        Pending: allReports.filter(r => r.status === 'PENDING').length,
+        Resolved: allReports.filter(r => r.status === 'RESOLVED' || r.status === 'COMPLETED').length,
+        Active: allReports.filter(r => r.status === 'ACTIVE' || r.status === 'IN_PROGRESS').length,
+        Urgent: allReports.filter(r => r.status === 'URGENT').length
+      };
+      
+      statusPieChart = new Chart(
+        document.getElementById('statusPieChart').getContext('2d'), 
+        {
+          type: 'pie',
+          data: {
+            labels: Object.keys(statusCounts),
+            datasets: [{
+              data: Object.values(statusCounts),
+              backgroundColor: ['#A6E7FF', '#009739', '#FCD116', '#FF4C4C'],
+              borderWidth: 1
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false
+          }
+        }
+      );
+
+      // Trends Line Chart
+      if (trendsLineChart) trendsLineChart.destroy();
+      
+      // Group by date (simplified - would need proper date grouping logic)
+      const dates = [...new Set(allReports.map(r => new Date(r.date || r.createdAt).toLocaleDateString()))];
+      const healthTrend = dates.map(date => 
+        allReports.filter(r => 
+          r.service === 'Health' && 
+          new Date(r.date || r.createdAt).toLocaleDateString() === date
+        ).length
+      );
+      const securityTrend = dates.map(date => 
+        allReports.filter(r => 
+          r.service === 'Security' && 
+          new Date(r.date || r.createdAt).toLocaleDateString() === date
+        ).length
+      );
+      const communityTrend = dates.map(date => 
+        allReports.filter(r => 
+          r.service === 'Community' && 
+          new Date(r.date || r.createdAt).toLocaleDateString() === date
+        ).length
+      );
+      
+      trendsLineChart = new Chart(
+        document.getElementById('trendsLineChart').getContext('2d'), 
+        {
+          type: 'line',
+          data: {
+            labels: dates,
+            datasets: [
+              {
+                label: 'Health',
+                data: healthTrend,
+                borderColor: '#0072CE',
+                backgroundColor: '#0072CE20',
+                fill: true,
+                tension: 0.4
+              },
+              {
+                label: 'Security',
+                data: securityTrend,
+                borderColor: '#FF4C4C',
+                backgroundColor: '#FF4C4C20',
+                fill: true,
+                tension: 0.4
+              },
+              {
+                label: 'Community',
+                data: communityTrend,
+                borderColor: '#FCD116',
+                backgroundColor: '#FCD11620',
+                fill: true,
+                tension: 0.4
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: {
+                position: 'top'
+              }
+            },
+            scales: {
+              y: {
+                beginAtZero: true
+              }
+            }
+          }
+        }
+      );
+    }
+
+    // Update report table
+    function updateReportTable() {
+      const tableBody = document.getElementById('reportData');
+      tableBody.innerHTML = '';
+      
+      allReports.slice(0, 50).forEach(report => {
+        const row = document.createElement('tr');
+        const date = report.date || report.createdAt;
+        const statusClass = getStatusClass(report.status);
+        
+        row.innerHTML = `
+          <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+            ${formatDate(date)}
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+            ${report.service}
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+            ${report.type || report.issueType || 'N/A'}
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap">
+            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${statusClass}">
+            ${report.status ? report.status : (report.active ? 'UPCOMING' : 'COMPLETED')}
+            </span>
+          </td>
+          <td class="px-6 py-4 text-sm text-gray-500">
+            ${report.description || 'No description'}
+          </td>
+        `;
+        tableBody.appendChild(row);
+      });
+    }
+
+    // Export to PDF
+    async function exportToPDF() {
+      const doc = new jsPDF('p', 'pt', 'a4');
+      const elements = [
+        document.getElementById('statCards'),
+        document.getElementById('servicePieChart').parentElement,
+        document.getElementById('statusPieChart').parentElement,
+        document.getElementById('trendsLineChart').parentElement,
+        document.querySelector('.report-section:last-child')
+      ];
+      
+      // Hide non-print elements
+      const noPrintElements = document.querySelectorAll('.no-print');
+      noPrintElements.forEach(el => el.style.visibility = 'hidden');
+      
+      let position = 20;
+      
+      for (const element of elements) {
+        const canvas = await html2canvas(element, {
+          scale: 2,
+          useCORS: true
+        });
+        
+        const imgData = canvas.toDataURL('image/png');
+        const imgProps = doc.getImageProperties(imgData);
+        const pdfWidth = doc.internal.pageSize.getWidth() - 40;
+        const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+        
+        // Add new page if needed
+        if (position + pdfHeight > doc.internal.pageSize.getHeight()) {
+          doc.addPage();
+          position = 20;
+        }
+        
+        doc.addImage(imgData, 'PNG', 20, position, pdfWidth, pdfHeight);
+        position += pdfHeight + 20;
+      }
+      
+      doc.save('vsep_data_analysis.pdf');
+      
+      // Restore visibility
+      noPrintElements.forEach(el => el.style.visibility = 'visible');
+    }
+
+    // Helper functions
+    function formatDate(dateString) {
+      if (!dateString) return 'N/A';
+      return new Date(dateString).toLocaleDateString();
+    }
+
+    function getPercentage(part, total) {
+      return total > 0 ? Math.round((part / total) * 100) : 0;
+    }
+
+    function getStatusClass(status) {
+      if (!status) return 'bg-gray-100 text-gray-800';
+      status = status.toUpperCase();
+      
+      if (status.includes('PENDING')) return 'bg-blue-100 text-blue-800';
+      if (status.includes('RESOLVED') || status.includes('COMPLETED')) return 'bg-green-100 text-green-800';
+      if (status.includes('URGENT')) return 'bg-red-100 text-red-800';
+      if (status.includes('ACTIVE') || status.includes('IN_PROGRESS')) return 'bg-yellow-100 text-yellow-800';
+      
+      return 'bg-gray-100 text-gray-800';
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Abanyerondo Management</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            govblue: '#0072CE'
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-[#E3F4F6] min-h-screen text-gray-800 font-sans flex">
+
+  <!-- Sidebar -->
+  <aside class="bg-white w-64 p-6 shadow-md hidden md:block h-screen sticky top-0">
+    <h2 class="text-2xl font-bold text-govblue mb-6">VSEP</h2>
+    <ul class="space-y-4 text-gray-700 text-sm">
+      <li>
+        <a href="./security-dashboard.html" class="flex items-center gap-3 hover:text-govblue font-medium">🏠 Dashboard</a>
+      </li>
+      <!-- <li>
+        <a href="./assign-patrol.html" class="flex items-center gap-3 hover:text-govblue font-medium">📋 Assign Patrol</a>
+      </li> -->
+      <li>
+        <a href="./abanyerondo-management.html" class="flex items-center gap-3 text-govblue font-medium">👮 Abanyerondo Management</a>
+      </li>
+      <li>
+        <a href="../Auth/Signin.html" class="flex items-center gap-3 text-red-600 hover:text-red-800 font-medium">🚪 Logout</a>
+      </li>
+    </ul>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="flex-1 p-6">
+    <h1 class="text-3xl font-bold text-govblue mb-4">Abanyerondo Management</h1>
+    <p class="mb-6">Welcome <strong id="userFullName"></strong>. Below are your assigned patrol requests.</p>
+
+    <section class="bg-white p-6 rounded-xl shadow">
+      <h2 class="text-xl font-semibold mb-4">Assigned Requests</h2>
+      <div class="overflow-x-auto">
+        <table class="min-w-full text-sm text-left border border-gray-200 rounded-lg overflow-hidden">
+          <thead class="bg-govblue text-white text-xs uppercase tracking-wider">
+            <tr>
+              <th class="px-4 py-3">ID</th>
+              <th class="px-4 py-3">Requester</th>
+              <th class="px-4 py-3">Type</th>
+              <th class="px-4 py-3">Location</th>
+              <th class="px-4 py-3">Date</th>
+              <th class="px-4 py-3">Message</th>
+              <th class="px-4 py-3">Your Response</th>
+              <th class="px-4 py-3">Status</th>
+              <th class="px-4 py-3">Action</th>
+            </tr>
+          </thead>
+          <tbody id="patrolTableBody" class="divide-y divide-gray-200 bg-white">
+            <!-- JS will render rows -->
+          </tbody>
+        </table>
+        <p id="noDataMsg" class="hidden text-center py-4 text-gray-500">No assigned patrol requests found.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- unchanged HTML above -->
+
+<script>
+  const tbody = document.getElementById("patrolTableBody");
+  const noDataMsg = document.getElementById("noDataMsg");
+
+  async function fetchAllAlerts() {
+    try {
+      const res = await fetch('http://localhost:8080/api/securityAlerts'); 
+      if (!res.ok) throw new Error('Failed to fetch alerts');
+      const alerts = await res.json();
+      return alerts;
+    } catch (error) {
+      console.error(error);
+      noDataMsg.textContent = 'Failed to load patrol requests.';
+      noDataMsg.classList.remove('hidden');
+      return [];
+    }
+  }
+
+  function renderTable(alerts) {
+    tbody.innerHTML = '';
+
+    if (!alerts.length) {
+      noDataMsg.classList.remove("hidden");
+      return;
+    }
+    noDataMsg.classList.add("hidden");
+
+    alerts.forEach((alert, index) => {
+      const tr = document.createElement("tr");
+      tr.classList.add("hover:bg-gray-50", "transition");
+      tr.innerHTML = `
+        <td class="px-4 py-3 font-medium">${alert.id}</td>
+        <td class="px-4 py-3">${alert.user?.firstName +" "+ alert.user?.lastName || alert.name || 'N/A'}</td>
+        <td class="px-4 py-3">${alert.issueType || alert.type}</td>
+        <td class="px-4 py-3">${alert.location}</td>
+        <td class="px-4 py-3">${new Date(alert.createdAt).toLocaleDateString()}</td>
+        <td class="px-4 py-3 text-xs text-gray-700">${alert.description}</td>
+        <td class="px-4 py-3">
+          ${alert.status === "RESOLVED" ? alert.response :
+            `<textarea rows="2" class="w-40 border rounded p-1 text-xs focus:ring-1 focus:ring-govblue" placeholder="Write response..." id="response-${index}">${alert.response || ''}</textarea>`}
+        </td>
+        <td class="px-4 py-3">
+          <span class="${alert.status === 'RESOLVED' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'} text-xs px-2 py-1 rounded-full">${alert.status}</span>
+        </td>
+        <td class="px-4 py-3">
+          ${alert.status !== 'RESOLVED' ? `<button onclick="updateResponse('${alert.id}', ${index})" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded text-sm">Update Response</button>` : ''}
+        </td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  async function updateResponse(alertId, index) {
+    const responseInput = document.getElementById(`response-${index}`);
+    const responseText = responseInput.value.trim();
+    if (!responseText) {
+      alert("Please write a response before updating.");
+      return;
+    }
+
+    try {
+      const res = await fetch(`http://localhost:8080/api/securityAlerts/${alertId}/response`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'text/plain' },
+        body: responseText,
+      });
+      if (!res.ok) throw new Error('Failed to update response');
+
+      alert(`Response for request ${alertId} updated.`);
+      loadAndRenderAlerts();
+    } catch (error) {
+      console.error(error);
+      alert('Failed to update response.');
+    }
+  }
+
+  async function loadAndRenderAlerts() {
+    const alerts = await fetchAllAlerts();
+    renderTable(alerts);
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const currentUserJSON = localStorage.getItem('currentUser');
+    let fullName = 'Guest'; 
+    
+    if (currentUserJSON) {
+      try {
+        const currentUser = JSON.parse(currentUserJSON);
+        fullName = `${currentUser.firstName} ${currentUser.lastName}`;
+      } catch (e) {
+        console.error('Error parsing currentUser JSON', e);
+      }
+    }
+    
+    document.getElementById('userFullName').textContent = fullName;
+  });
+
+  loadAndRenderAlerts();
+</script>
+
+  
+  
+</body>
+</html>
